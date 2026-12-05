@@ -1,4 +1,4 @@
-/* 货号收货统计工具 离线缓存 —— 版本随 APP_VERSION 一起升 */
+/* 货号收货统计工具 离线缓存 + 分享导入 —— 版本随 APP_VERSION 一起升 */
 const CACHE = 'huohao-1.5.4';
 const ASSETS = [
   '.',
@@ -8,6 +8,44 @@ const ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png'
 ];
+
+/* ===== 分享来的备份文件临时存放（IndexedDB，SW 和页面共用） ===== */
+const DB_NAME = 'hh_share_db';
+const STORE = 'kv';
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbSet(key, value) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(value, key);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const r = db.transaction(STORE).objectStore(STORE).get(key);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbDel(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(key);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -24,6 +62,23 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
+
+  /* 分享进来的备份文件：先存进 IndexedDB，再跳回主页由页面读取 */
+  if (req.method === 'POST') {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData();
+        const file = fd.get('backup') || fd.get(Object.keys(fd)[0]);
+        if (file && typeof file.text === 'function') {
+          const text = await file.text();
+          await idbSet('sharedBackup', text);
+        }
+      } catch (_) { /* 忽略解析失败，照常打开主页 */ }
+      return Response.redirect(new URL('./index.html?shared=1', self.location.href).toString(), 303);
+    })());
+    return;
+  }
+
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;

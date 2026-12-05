@@ -2597,6 +2597,31 @@ checkBackupReminder();
 /* ===== 离线缓存（添加到桌面 / 像 App 一样打开用） ===== */
 if("serviceWorker" in navigator){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
 
+/* ===== 接收从其他 App（微信等）分享过来的备份文件 ===== */
+(async function receiveSharedBackup(){
+  if(location.search.indexOf("shared=1")<0) return;
+  const DB_NAME="hh_share_db", STORE="kv";
+  const idbOpen=()=>new Promise((res,rej)=>{ const r=indexedDB.open(DB_NAME,1); r.onupgradeneeded=()=>r.result.createObjectStore(STORE); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+  const idbGet=async k=>{ const db=await idbOpen(); return new Promise((res,rej)=>{ const q=db.transaction(STORE).objectStore(STORE).get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); };
+  const idbDel=async k=>{ const db=await idbOpen(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,"readwrite"); tx.objectStore(STORE).delete(k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); };
+  let text="";
+  try{ text=await idbGet("sharedBackup")||""; }catch(e){}
+  if(!text) return;
+  try{ await idbDel("sharedBackup"); }catch(e){}
+  let d;
+  try{ d=JSON.parse(text); }catch(e){ toast("分享来的文件不是本工具导出的数据文件"); return; }
+  if(!(Array.isArray(d.i)||d.styles||d.customers)){ toast("分享来的文件不是本工具导出的数据文件"); return; }
+  askChoice("检测到分享过来的备份文件，选择处理方式",[
+    {label:"整机恢复（覆盖本机全部数据）",value:"restore"},
+    {label:"累加下单数量（合并到本机）",value:"mergeExp"},
+    {label:"累加实收数量（合并到本机）",value:"mergeRecv"}
+  ]).then(function(mode){
+    if(!mode) return;
+    if(mode==="restore" && !confirm("整机恢复会用文件内容覆盖本机全部数据（款号、客户、欠款、账单、授权），确定继续？")) return;
+    loadBackupData(d, mode);
+  });
+})();
+
 /* ===== 板块折叠 + 顶部导航 ===== */
 function setFold(sec, collapsed){
   const det=sec.querySelector("details");
