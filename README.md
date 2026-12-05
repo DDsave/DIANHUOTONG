@@ -1,8 +1,11 @@
 # 货号收货统计工具 · 网站部署包
 
-这个文件夹里只有两个文件：
+这个文件夹里的文件（除 README 外都要传到仓库根目录）：
 
 - `index.html` —— 完整的工具本体（就是发给客户的版本）。文件名必须是 index.html，这是网站的首页约定。
+- `manifest.webmanifest` —— 桌面应用配置（应用名、图标、全屏显示）。
+- `sw.js` —— 离线缓存脚本，让桌面图标能像 App 一样打开、图标正常显示。
+- `icon-192.png` / `icon-512.png` / `apple-touch-icon.png` —— 各尺寸桌面图标。
 - `README.md` —— 本说明（不用上传）。
 
 ## 一、注册 GitHub（免费，5 分钟）
@@ -15,7 +18,7 @@
 
 1. 登录后点右上角 **+** → **New repository**。
 2. 仓库名填 `huohao`（也可以是别的英文名），勾选 **Public**，点 **Create repository**。
-3. 进入仓库后点 **Add file** → **Upload files**，把 `index.html` 拖进去，点 **Commit changes**。
+3. 进入仓库后点 **Add file** → **Upload files**，把 `index.html`、`manifest.webmanifest`、`sw.js` 和 3 个图标一起拖进去，点 **Commit changes**，都放在根目录、不要再套文件夹。
    （手机上也可以：仓库页 → 右上角 … → Upload files。）
 
 ## 三、打开网页服务（Pages）
@@ -41,7 +44,7 @@
 - iPhone：用 Safari 打开网址 → 点底部「分享」→ 选「添加到主屏幕」→ 名称会自动填「收货统计」，点「添加」。桌面就出现工具图标，点开是全屏、没有浏览器地址栏。
 - 安卓：用浏览器打开 → 右上角菜单 → 「添加到主屏幕」或「安装应用」。因为带了 manifest，会显示应用名和图标。
 
-图标文件就在这个包里（icon-192.png / icon-512.png / apple-touch-icon.png），必须和 index.html 一起上传，否则桌面图标会是空白方块。
+图标和配置文件就在这个包里（manifest.webmanifest、sw.js、icon-192.png / icon-512.png / apple-touch-icon.png），必须和 index.html 一起上传，否则桌面图标会是空白方块或网页书签样式。
 
 注意：桌面图标打开的仍然是线上那一份，你更新 index.html 后，客户点图标就是新版，地址不变、数据不丢。
 
