@@ -1,5 +1,5 @@
 /* 货号收货统计工具 离线缓存 + 分享导入 —— 版本随 APP_VERSION 一起升 */
-const CACHE = 'huohao-1.5.4';
+const CACHE = 'huohao-1.6.1';
 const ASSETS = [
   '.',
   './index.html',

@@ -544,7 +544,7 @@
 /* ===== 初始库存（来自原始表格） ===== */
 /* 示例库存已停用：首次打开全部为空，不再自动填充任何款号 */
 
-const APP_VERSION = "1.5.4";   // 每次改版改这里，方便你确认客户手里是不是新版
+const APP_VERSION = "1.6.1";   // 每次改版改这里，方便你确认客户手里是不是新版
 const STORE_KEY = "huohao_tool_v2";
 /* ===== 新增数据（独立 localStorage key，不覆盖原 v2 数据） ===== */
 const STYLES_KEY   = "hsk_styles_v3";    // { [styleKey]: {type,code,price,img} }
@@ -562,8 +562,54 @@ const PLANS = [30,60,90,180,360]; // 可选套餐天数
 const CODE_POOL = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
 const POOL_IDX  = "ABCDE";     // 套餐序号 0..4 对应字符
 
+/* ===== 新码型 HQ：到期日写死在码里，清缓存/换设备都不会重置时钟 ===== */
+const LIC_SECRET = "hh-2026-lic-7f3a91c5d0b84e62";   // 必须与卖家后台一致，改了会导致新码全部无效
+const CODE_BLACKLIST = [];   // 作废码指纹（卖家后台「作废此码」生成后，用后台一键写进这里）
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const CODE_EPOCH = new Date(2024,0,1).getTime();     // 码内日期的起算点
+function b32Enc(bytes){
+  let bits=0, val=0, out="";
+  for(const b of bytes){ val=(val<<8)|b; bits+=8; while(bits>=5){ out+=B32[(val>>>(bits-5))&31]; bits-=5; } }
+  if(bits>0) out+=B32[(val<<(5-bits))&31];
+  return out;
+}
+function b32Dec(str){
+  let bits=0, val=0; const out=[];
+  for(const ch of str){ const i=B32.indexOf(ch); if(i<0) return null; val=(val<<5)|i; bits+=5; if(bits>=8){ out.push((val>>>(bits-8))&255); bits-=8; } }
+  return out;
+}
+function mac32(str, seed){
+  let h=(seed^0x811c9dc5)>>>0;
+  for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i)&255; h=Math.imul(h,0x01000193)>>>0; h^=h>>>13; }
+  h=Math.imul(h^(h>>>16),0x45d9f3b)>>>0; h^=h>>>16;
+  return h>>>0;
+}
+function hx8(n){ return ("00000000"+n.toString(16)).slice(-8); }
+function normLicCode(code){ return String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,""); }
+function fmtLicCode(code){ return normLicCode(code).replace(/(.{4})/g,"$1-").replace(/-$/,""); }
+function codeHash(code){ const t=normLicCode(code); return hx8(mac32(t,0x1234abcd))+hx8(mac32(t+"|h",0x9e3779b9)); }
+function signBody(body){
+  const a=mac32(LIC_SECRET+"|"+body,0x1b873593), b=mac32(body+"|"+LIC_SECRET+"|2",0x85ebca6b);
+  return b32Enc([(a>>>24)&255,(a>>>16)&255,(a>>>8)&255,a&255,(b>>>24)&255,(b>>>16)&255,(b>>>8)&255,b&255]);
+}
+function dayIdxOf(ts){ return Math.floor((ts-CODE_EPOCH)/DAY); }
+function dayTsByIdx(i){ return CODE_EPOCH + i*DAY + (DAY-1); }
+
 function getLicense(){ try{ return JSON.parse(localStorage.getItem(LIC_KEY)||"{}"); }catch(e){ return {}; } }
 function saveLicense(l){ localStorage.setItem(LIC_KEY, JSON.stringify(l)); }
+/* ===== 时间校验：联网时以网站服务器时间为准；本机时间往回拨即判定异常 ===== */
+let SRV_OFFSET = 0;    // 服务器时间 - 本机时间（毫秒）
+let SRV_OK = false;
+function nowT(){ return Date.now() + SRV_OFFSET; }
+function syncServerClock(){
+  if(!(location.protocol==="http:"||location.protocol==="https:")) return Promise.resolve(false);
+  return fetch("./?ts="+Math.random().toString(36).slice(2),{method:"HEAD",cache:"no-store"})
+    .then(r=>{
+      const d=r.headers.get("date"); if(!d) return false;
+      const t=Date.parse(d); if(!isFinite(t)) return false;
+      SRV_OFFSET = t - Date.now(); SRV_OK = true; return true;
+    }).catch(()=>false);
+}
 /* 本机设备指纹：浏览器内生成一次的随机串，随备份短码一起迁移 */
 function getFingerprint(){
   let fp = localStorage.getItem(FP_KEY);
@@ -575,13 +621,18 @@ function getFingerprint(){
 }
 function isLocked(){
   const lic = getLicense();
-  const now = Date.now();
-  if(lic.expireAt && now < lic.expireAt) return false;        // 已授权且未到期
-  if(!lic.firstOpen){ lic.firstOpen = now; saveLicense(lic); } // 首次打开记时间
-  return now > (lic.firstOpen + TRIAL_DAYS*DAY);
+  const now = nowT();
+  isLocked.why = "";
+  if(lic.code && CODE_BLACKLIST.indexOf(codeHash(lic.code))>=0){ isLocked.why="revoked"; return true; }  // 码已作废
+  if(lic.maxSeen && now < lic.maxSeen - DAY){ isLocked.why="clock"; return true; }   // 本机时间被往回拨
+  const seen = Math.max(now, lic.maxSeen||0);   // 见过的最晚时间：冻住时间也停在这一刻
+  const touch = ()=>{ if(now > (lic.maxSeen||0) + 3600*1000){ lic.maxSeen = now; saveLicense(lic); } };
+  if(lic.expireAt && seen < lic.expireAt){ touch(); return false; }   // 已授权且未到期
+  if(!lic.firstOpen){ lic.firstOpen = now; lic.maxSeen = now; saveLicense(lic); return false; } // 首次打开记时间
+  return seen > (lic.firstOpen + TRIAL_DAYS*DAY);
 }
 function lockGuard(){
-  if(isLocked()){ toast("已到期，请联系商家续费解锁"); return true; }
+  if(isLocked()){ toast(isLocked.why==="clock" ? "设备时间异常，请把手机时间设为自动校准" : "已到期，请联系商家续费解锁"); return true; }
   return false;
 }
 /* 旧版绝对时间码：KH-<base64(到期时间戳)>-<时间戳位数>（兼容已发出的旧码） */
@@ -606,7 +657,23 @@ function teamCheck(str){
 }
 const TEAM_DAYS = 365;
 function parseCode(code){
-  code = (code||"").trim();
+  const raw = (code||"").trim();
+  parseCode.revoked = false;
+  /* 新码型 HQ（28 位，忽略大小写/空格/横杠）：到期日写在码里 */
+  const flat = normLicCode(raw);
+  if(flat.length===28 && flat.slice(0,2)==="HQ"){
+    if(CODE_BLACKLIST.indexOf(codeHash(flat))>=0){ parseCode.revoked=true; return null; }
+    const body=flat.slice(2,15), sig=flat.slice(15);
+    if(signBody(body)!==sig) return null;
+    const bb=b32Dec(body);
+    if(!bb || bb.length<8 || bb[0]!==0xA1) return null;
+    const days=(bb[2]<<8)|bb[3], ei=(bb[4]<<8)|bb[5];
+    const ts=dayTsByIdx(ei);
+    if(!isFinite(ts) || ts<=Date.now()) return null;
+    return {kind: bb[1]===1?"team":"abs", days:days, ts:ts, from:"HQ"};
+  }
+  code = raw;   // 旧码区分大小写，保持原样
+  if(CODE_BLACKLIST.indexOf(codeHash(code))>=0){ parseCode.revoked=true; return null; }
   /* 团队码：TM-XXXXXXXX-XXXX，不限设备，有效期 365 天（可续期） */
   let tm = code.match(/^TM-([A-Za-z0-9]{8})-([A-Za-z0-9]{4})$/);
   if(tm){
@@ -650,6 +717,11 @@ function parseCode(code){
 function applyLock(){
   const locked = isLocked();
   $("lockMask").style.display = locked ? "flex" : "none";
+  const lic = getLicense();
+  const revoked = !!(lic.code && CODE_BLACKLIST.indexOf(codeHash(lic.code))>=0);
+  const um = $("lockMsg");
+  if(um) um.textContent = revoked ? "此码已停用，请联系商家换新码（数据不会丢）"
+                          : (isLocked.why==="clock" ? "设备时间异常：手机时间比上次使用的时间早了。请打开手机设置，把日期时间改回「自动」，改回后自动恢复。" : "");
   const writeIds = ["codeInput","recvInput","addBtn","libInput","libExp","libAddBtn",
     "ocrText","ocrParseBtn","clearRecBtn","libClearBtn","libPasteBtn",
     "bkTextMergeExpBtn","bkTextMergeRecvBtn","undoBtn","topUndoBtn",
@@ -2401,10 +2473,15 @@ $("ocrParseBtn").onclick=()=>{
 function doUnlock(){
   const raw=$("unlockCode").value.trim();
   const msg=$("lockMsg");
+  const lic0=getLicense();
+  if(lic0.maxSeen && nowT() < lic0.maxSeen - DAY){
+    msg.textContent="设备时间异常：手机时间比上次使用的时间早了。请先把手机日期时间改为「自动」，改好后重新打开本页再解锁。";
+    return;
+  }
   const res=parseCode(raw);
-  if(!res){ msg.textContent="解锁码无效或已过期，核对后重试"; return; }
+  if(!res){ msg.textContent = parseCode.revoked ? "此码已停用，请联系商家换新码" : "解锁码无效或已过期，核对后重试"; return; }
   const lic=getLicense();
-  const now=Date.now();
+  const now=nowT();
   const fp=getFingerprint();
   lic.devices = Array.isArray(lic.devices)?lic.devices:[];
   const isTeam = (res.kind==="team");
@@ -2416,7 +2493,12 @@ function doUnlock(){
   if(!lic.devices.includes(fp)) lic.devices.push(fp);
   // 续费：未到期在原到期日顺延；首次激活从当天起算；业务数据不动
   const cur=(lic.expireAt&&lic.expireAt>now)?lic.expireAt:now;
-  if(isTeam){
+  if(res.from==="HQ"){
+    // 新码型：到期日写在码里，清缓存、换设备都不会重置
+    lic.expireAt = res.ts;
+    lic.days = res.days;
+    lic.team = isTeam;
+  }else if(isTeam){
     // 团队码与客户码同一套到期机制：365 天；未到期时再次输入同码可顺延一年
     lic.expireAt = cur + TEAM_DAYS*DAY;
     lic.days = TEAM_DAYS; lic.team = true;
@@ -2424,7 +2506,8 @@ function doUnlock(){
     lic.expireAt = (res.kind==="dur") ? cur + res.days*DAY : res.ts;
     lic.days=(res.kind==="dur")?res.days:null; lic.team=false;
   }
-  lic.code=raw;
+  lic.code = (res.from==="HQ") ? fmtLicCode(raw) : raw;   // 新码统一存成 4 位一组的规范写法
+  lic.maxSeen = Math.max(lic.maxSeen||0, now);
   if(!lic.firstOpen) lic.firstOpen=now;
   saveLicense(lic);
   msg.textContent=""; $("unlockCode").value="";
@@ -2531,7 +2614,7 @@ $("bkRestoreLastBtn").onclick=restoreLastOrder;
 function renderLicInfo(){
   const el=$("licInfo"); if(!el) return;
   const lic=getLicense();
-  const now=Date.now();
+  const now=nowT();
   if(lic.expireAt && lic.expireAt>now){
     const d=Math.ceil((lic.expireAt-now)/DAY);
     const dt=new Date(lic.expireAt);
@@ -2593,6 +2676,10 @@ applyPriceMode();
 applyLock();
 checkBackupReminder();
 (function(){ const el=$("appVer"); if(el) el.textContent="v"+APP_VERSION; })();
+/* 联网时先跟网站服务器对一次时间，再重新判定锁（防止手机时间被改） */
+syncServerClock().then(ok=>{ if(ok){ applyLock(); renderLicInfo(); } });
+/* 从后台切回来时重新核一次时间，客户把手机时间调回自动后不用手动刷新 */
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") applyLock(); });
 
 /* ===== 离线缓存（添加到桌面 / 像 App 一样打开用） ===== */
 if("serviceWorker" in navigator){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
