@@ -517,6 +517,36 @@
       <button class="btn ghost sm" id="ocrParseBtn">解析文字加入库存</button>
     </div>
     <p class="note">手机上可先用微信长按账单图片「提取文字」，再把文字粘贴到这里解析。</p>
+  
+  </section>
+
+  <!-- 安装到桌面 -->
+  <section class="card" id="installCard">
+    <h2>安装到桌面 <span class="cnt">手机、电脑都能装成图标，点一下直接打开</span></h2>
+    <div class="toolbar">
+      <button class="btn sm" id="installBtn" type="button">一键安装到桌面</button>
+      <button class="btn ghost sm" id="copyUrlBtn" type="button">复制网址</button>
+    </div>
+    <p class="note" id="installState">正在检测…</p>
+    <details style="margin-top:2px">
+      <summary style="cursor:pointer;font-size:13px;color:var(--brand)">装不上？按手机 / 电脑分别看步骤</summary>
+      <div style="font-size:13px;line-height:1.95;color:var(--sub);margin-top:8px">
+        <b>安卓手机（Chrome / Edge / 华为 / 小米浏览器）</b><br>
+        先用网址打开本工具 → 右上角「⋮」→ 选「安装应用」或「添加到主屏幕」→ 确认。装好图标会出现在桌面，点开是全屏、没有地址栏。
+        <div style="height:8px"></div>
+        <b>iPhone（必须用 Safari）</b><br>
+        Safari 打开网址 → 底部「分享」按钮 ⤴ → 往下找「添加到主屏幕」→ 添加。用微信内置浏览器打开是装不了的，右上角「…」→ 在浏览器中打开，再用 Safari。
+        <div style="height:8px"></div>
+        <b>Windows / Mac 电脑</b><br>
+        Chrome 或 Edge 打开网址 → 地址栏右边会出现一个「安装」小图标（显示器带下箭头），点它 → 安装，桌面和开始菜单就有图标了；找不到图标时用菜单：Chrome「⋮ → 投放、保存和共享 → 安装页面为应用」，Edge「… → 应用 → 安装此站点为应用」。
+        <div style="height:8px"></div>
+        <b>为什么以前只加出一个带 Chrome 角标的书签</b><br>
+        那是「添加到主屏幕」的书签，不是安装的应用：一是用了本地文件（file://）打开，二是微信里直接添加，三是当时线上还是旧版页面没有安装配置。现在用 https 网址 + Chrome/Edge/Safari 走上面的步骤，才会拿到干净的图标。
+        <div style="height:8px"></div>
+        <b>电脑装不上时的兜底</b><br>
+        用 Chrome 打开网址 → 「⋮ → 更多工具 → 创建快捷方式」，勾上「在窗口中打开」，桌面也会有图标（图标由 Chrome 生成，可能不如安装版精致）。
+      </div>
+    </details>
   </section>
 </div>
 
@@ -559,7 +589,7 @@
 /* ===== 初始库存（来自原始表格） ===== */
 /* 示例库存已停用：首次打开全部为空，不再自动填充任何款号 */
 
-const APP_VERSION = "1.7.3";   // 每次改版改这里，方便你确认客户手里是不是新版
+const APP_VERSION = "1.7.7";   // 每次改版改这里，方便你确认客户手里是不是新版
 const STORE_KEY = "huohao_tool_v2";
 /* ===== 新增数据（独立 localStorage key，不覆盖原 v2 数据） ===== */
 const STYLES_KEY   = "hsk_styles_v3";    // { [styleKey]: {type,code,price,img} }
@@ -570,6 +600,7 @@ const BILLS_KEY    = "hsk_bill_history_v3"; // 账单历史 ≤500 条
 /* ===== 试用 / 授权锁（本地版） ===== */
 const LIC_KEY = "huohao_license_v1";
 const FP_KEY  = "hsk_device_fp_v3";
+const MY_PRODUCT = 1;          // 1=货号收货统计工具  2=库存统计工具  0=通用码（老码，两个都能用）
 const TRIAL_DAYS = 7;          // 免费试用天数
 const DAY = 24*3600*1000;
 const MAX_DEVICE = 2;          // 一码最多绑定设备数
@@ -788,6 +819,7 @@ function isLocked(){
   if(lic._bad){ isLocked.why="tamper"; return true; }   // 授权记录被改过：直接锁，重输真码即恢复
   if(lic._migrate) saveLicense(lic);                    // 旧版记录一次性补签名
   if(lic.code && CODE_BLACKLIST.indexOf(codeHash(lic.code))>=0){ isLocked.why="revoked"; return true; }  // 码已作废
+  if(lic.product && lic.product!==MY_PRODUCT && lic.product!==0){ isLocked.why="foreign"; return true; }  // 另一个工具的码
   if(lic.maxSeen && now < lic.maxSeen - DAY){ isLocked.why="clock"; return true; }   // 本机时间被往回拨
   const seen = Math.max(now, lic.maxSeen||0);   // 见过的最晚时间：冻住时间也停在这一刻
   const touch = ()=>{ if(now > (lic.maxSeen||0) + 3600*1000){ lic.maxSeen = now; saveLicense(lic); } };
@@ -798,6 +830,7 @@ function isLocked(){
 function lockGuard(){
   if(isLocked()){ toast(isLocked.why==="clock" ? "设备时间异常，请把手机时间设为自动校准"
                       : isLocked.why==="tamper" ? "授权记录异常，请重新输入解锁码激活"
+                      : isLocked.why==="foreign" ? "这是另一个工具的解锁码，请用货号收货统计工具的码"
                       : "已到期，请联系商家续费解锁"); return true; }
   return false;
 }
@@ -839,14 +872,15 @@ function parseCode(code){
       const days=(hb.plain[2]<<8)|hb.plain[3], ei=(hb.plain[4]<<8)|hb.plain[5];
       const ts=dayTsByIdx(ei);
       if(!isFinite(ts) || ts<=Date.now()) return null;
-      return {kind: hb.plain[1]===1?"team":"abs", days:days, ts:ts, from:"HK", sn:hb.sn};
+      const kb=hb.plain[1], prod=(kb>>2)&3;
+      return {kind: (kb&1)?"team":"abs", days:days, ts:ts, from:"HK", sn:hb.sn, product:prod};
     }
     /* HQ 旧码型（已发出去的继续认） */
     if(bb[0]===0xA1){
       const days=(bb[2]<<8)|bb[3], ei=(bb[4]<<8)|bb[5];
       const ts=dayTsByIdx(ei);
       if(!isFinite(ts) || ts<=Date.now()) return null;
-      return {kind: bb[1]===1?"team":"abs", days:days, ts:ts, from:"HQ"};
+      return {kind: bb[1]===1?"team":"abs", days:days, ts:ts, from:"HQ", product:0};
     }
     return null;
   }
@@ -2900,6 +2934,9 @@ function doUnlock(){
   }
   const res=parseCode(raw);
   if(!res){ msg.textContent = parseCode.revoked ? "此码已停用，请联系商家换新码" : "解锁码无效或已过期，核对后重试"; return; }
+  if(res.product && res.product!==MY_PRODUCT && res.product!==0){
+    msg.textContent="这是库存统计工具的码，请用货号收货统计工具的码（或通用码）"; return;
+  }
   const lic=getLicense();
   const now=nowT();
   const fp=getFingerprint();
@@ -2926,6 +2963,7 @@ function doUnlock(){
     lic.expireAt = (res.kind==="dur") ? cur + res.days*DAY : res.ts;
     lic.days=(res.kind==="dur")?res.days:null; lic.team=false;
   }
+  lic.product = res.product||0;
   lic.code = (res.from==="HQ"||res.from==="HK") ? fmtLicCode(raw) : raw;   // 新码统一存成 4 位一组的规范写法
   lic.maxSeen = Math.max(lic.maxSeen||0, now);
   if(!lic.firstOpen) lic.firstOpen=now;
@@ -3120,7 +3158,113 @@ document.addEventListener("click",e=>{
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") applyLock(); });
 
 /* ===== 离线缓存（添加到桌面 / 像 App 一样打开用） ===== */
-if("serviceWorker" in navigator){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
+
+/* ===== 安装到桌面（PWA） ===== */
+let INSTALL_PROMPT = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); INSTALL_PROMPT = e; updateInstallState(); });
+window.addEventListener("appinstalled", () => { INSTALL_PROMPT = null; updateInstallState(); toast("已安装到桌面"); });
+function isStandaloneApp(){
+  try{ return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }catch(e){ return false; }
+}
+function updateInstallState(){
+  const el = $("installState"), btn = $("installBtn");
+  if(!el) return;
+  const online = location.protocol === "http:" || location.protocol === "https:";
+  const installed = isStandaloneApp();
+  let s;
+  if(!online){
+    s = "⚠ 现在是用本地文件打开的（地址以 file:// 开头），浏览器不允许安装。请先用线上网址打开，再回来点安装。";
+  }else if(installed){
+    s = "✅ 已从桌面图标打开，说明装好了。";
+  }else if(INSTALL_PROMPT){
+    s = "这个浏览器支持一键安装：点上面的「一键安装到桌面」，弹窗里选「安装」即可。";
+  }else{
+    s = "这个浏览器暂时没给安装弹窗。点「一键安装到桌面」会弹出检测结果和手动步骤。";
+  }
+  el.textContent = s;
+  if(btn){
+    btn.disabled = !online || installed;
+    btn.textContent = installed ? "已安装" : "一键安装到桌面";
+  }
+}
+async function installDiagnose(){
+  const rows = [];
+  const online = location.protocol === "https:" || location.protocol === "http:";
+  rows.push([online, "网址协议：" + location.protocol.replace(":","") + (location.protocol==="https:"?"（满足）":"（安装必须是 https）")]);
+  let mani = false, sw = false;
+  try{
+    const r = await fetch("manifest.webmanifest", {cache:"no-store"});
+    mani = r.ok;
+  }catch(e){}
+  rows.push([mani, "安装配置 manifest.webmanifest：" + (mani?"读到了":"没读到，多半是没上传这个文件")]);
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    sw = !!(reg && reg.active);
+  }catch(e){}
+  rows.push([sw, "离线缓存 sw.js：" + (sw?"已启用":"没启用（没上传 sw.js 或不是 https）")]);
+  rows.push([isStandaloneApp(), "当前是否从桌面图标打开：" + (isStandaloneApp()?"是":"不是")]);
+  const ua = navigator.userAgent;
+  const guess = /MicroMessenger/i.test(ua) ? "微信内置浏览器（装不了，先在浏览器打开）"
+    : /DingTalk|Lark|ByteDance|aweme|Doubao/i.test(ua) ? "App 内置浏览器（装不了，先在浏览器打开）"
+    : /iPhone|iPad/i.test(ua) ? "iPhone/iPad（只能用 Safari 的「添加到主屏幕」）"
+    : /Android/i.test(ua) ? "安卓手机" : "电脑浏览器";
+  rows.push([true, "当前浏览器：" + guess]);
+  return rows;
+}
+function installHelpHTML(rows){
+  const tag = ok => ok ? '<b style="color:#2e8b57">✓</b>' : '<b style="color:#c8483c">✗</b>';
+  return '<h3 style="margin:0 0 6px">安装检测</h3>'
+    + '<div style="font-size:13px;line-height:1.9;color:#4a5560">'
+    + rows.map(r => tag(r[0]) + " " + esc(r[1])).join("<br>")
+    + '</div>'
+    + '<div style="margin-top:10px;font-size:13px;line-height:1.9;color:#4a5560;border-top:1px dashed #e6e8ec;padding-top:10px">'
+    + '<b>安卓</b>：Chrome/Edge 右上「⋮」→ 安装应用 / 添加到主屏幕；华为、小米浏览器在菜单里找「添加到桌面」。<br>'
+    + '<b>iPhone</b>：必须 Safari 打开 → 分享 ⤴ → 添加到主屏幕。<br>'
+    + '<b>电脑</b>：Chrome/Edge 地址栏右侧的安装小图标，或「⋮ → 安装页面为应用」；都没有时用「⋮ → 更多工具 → 创建快捷方式」并勾「在窗口中打开」。'
+    + '</div>'
+    + '<div class="toolbar" style="justify-content:flex-end;margin-top:12px">'
+    + '<button class="btn ghost sm" type="button" data-install-close="1">知道了</button></div>';
+}
+function showInstallHelp(rows){
+  let box = document.getElementById("installHelpMask");
+  if(!box){
+    box = document.createElement("div");
+    box.id = "installHelpMask";
+    box.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(20,22,25,.62);display:flex;align-items:center;justify-content:center;padding:20px";
+    box.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px 16px;max-width:360px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.25)"><div id="installHelpBody"></div></div>';
+    document.body.appendChild(box);
+    box.addEventListener("click", e => {
+      if(e.target === box || (e.target.dataset && e.target.dataset.installClose)) box.remove();
+    });
+  }
+  document.getElementById("installHelpBody").innerHTML = installHelpHTML(rows);
+}
+$("installBtn").onclick = async () => {
+  if(INSTALL_PROMPT){
+    let ok = true, r = {};
+    try{ INSTALL_PROMPT.prompt(); r = await INSTALL_PROMPT.userChoice; }catch(e){ ok = false; }
+    INSTALL_PROMPT = null;
+    updateInstallState();
+    if(!ok){ showInstallHelp(await installDiagnose()); return; }   /* 浏览器拒绝了弹窗，直接给手动方案 */
+    if(r && r.outcome === "accepted") toast("正在安装…");
+    return;
+  }
+  showInstallHelp(await installDiagnose());
+};
+$("copyUrlBtn").onclick = () => {
+  const u = location.href.split("#")[0];
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(()=>toast("网址已复制")).catch(()=>toast(u));
+  else toast(u);
+};
+try{ updateInstallState(); }catch(e){}
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
+      try{ reg.update(); }catch(e){}                 /* 每次打开都问一次有没有新版 */
+      reg.addEventListener("updatefound",()=>{});
+    }).catch(()=>{});
+  });
+}
 
 /* ===== 接收从其他 App（微信等）分享过来的备份文件 ===== */
 (async function receiveSharedBackup(){

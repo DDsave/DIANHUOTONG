@@ -1,5 +1,5 @@
 /* 货号收货统计工具 离线缓存 + 分享导入 —— 版本随 APP_VERSION 一起升 */
-const CACHE = 'huohao-1.7.3';
+const CACHE = 'huohao-1.7.7';
 const ASSETS = [
   '.',
   './index.html',
@@ -55,7 +55,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k.indexOf('huohao-vault') !== 0   /* 试用锚点缓存在这里，升级时不能删 */).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k.indexOf('huohao-vault') !== 0   /* 试用锚点缓存在这里，升级时不能删 */
+                && k.indexOf('kc-vault') !== 0        /* 库存统计工具的锚点，同域名时也别删 */).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
