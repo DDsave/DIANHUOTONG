@@ -188,28 +188,36 @@
 
   <!-- 顶部功能导航 -->
   <nav class="topnav" id="topNav">
-    <button data-target="entryPanel">录入</button>
+    <button data-target="entryPanel">录入下单/实收</button>
     <button data-target="statPanel">汇总统计</button>
     <button data-target="recPanel">登记明细</button>
-    <button data-target="stylePanel">款号库</button>
+    <button data-target="libPanel">库存维护</button>
+    <button data-target="stylePanel">款号汇总库</button>
     <button data-target="customerPanel">客户价</button>
     <button data-target="billPanel">出账单</button>
-    <button data-target="backupPanel">备份合计</button>
-    <button data-target="libPanel">库存库</button>
-    <button data-target="bookPanel">统计库</button>
-    <button data-target="ocrPanel">文字解析</button>
+    <button data-target="backupPanel">备份与合计</button>
+    <button data-target="bookPanel">款号统计库</button>
+    <button data-target="ocrPanel">账单文字解析</button>
   </nav>
 
-  <!-- 录入区 -->
+  <!-- 录入区：上排下单、下排实收，一次登记两笔 -->
   <section class="card" id="entryPanel">
-    <h2 class="fold-head">录入实收 <span class="cnt">输入类型 + 款号，自动匹配库存</span>
+    <h2 class="fold-head">录入 <span class="cnt">先在款号上方选下单或实收，填数量再登记；也可批量粘贴</span>
       <button class="btn ghost sm" id="topUndoBtn" style="margin-left:auto">返回上一步</button>
+      <button class="btn ghost sm" id="topClearBtn" style="color:#c0392b;border-color:#f0c9c4">清空库存</button>
       <span class="fold-arrow">▾</span>
     </h2>
     <div class="entry-price-bar">
       <input type="text" id="entryCustomer" list="customerList" autocomplete="off" placeholder="输入或选择客户（默认价）" style="flex:1;min-width:0">
       <datalist id="customerList"></datalist>
       <label class="switch"><input type="checkbox" id="priceToggle" checked> 价格 / 客户报价</label>
+    </div>
+    <div class="entry-mode-bar" style="display:flex;align-items:center;gap:8px;margin-top:12px">
+      <span style="font-size:12px;color:#8a9099;flex:none">这次登记</span>
+      <div class="seg" id="entryMode" style="flex:1;display:flex;border-radius:10px">
+        <button data-m="order" style="flex:1;padding:9px 0;font-size:13px">① 下单数量</button>
+        <button data-m="recv" class="on" style="flex:1;padding:9px 0;font-size:13px">② 实收数量</button>
+      </div>
     </div>
     <div class="field">
       <label>款号（可带类型，如 棉8893 / 9920羽）</label>
@@ -219,13 +227,14 @@
       </div>
     </div>
     <div class="sel-info" id="selInfo">
-      <span class="none">请在上方选择一个款号</span>
+      <span class="none">请在上方选择或输入款号</span>
     </div>
-    <div class="entry-row">
-      <input type="number" id="recvInput" inputmode="numeric" min="0" placeholder="本次实收数量">
+    <div class="entry-row" style="margin-top:10px">
+      <input type="number" id="qtyInput" inputmode="numeric" min="0" placeholder="本次实收数量">
       <button class="btn" id="addBtn">登记实收</button>
     </div>
-    <p class="note">支持只填款号后从候选里挑类型；同一货号可多次登记，实收自动累加。回车即可登记下一条。</p>
+    <button class="btn ghost sm" id="batchEntryBtn" style="width:100%;margin-top:8px">批量粘贴实收数量</button>
+    <p class="note">先在款号上方选「下单」还是「实收」，再填数量登记，两边不会填反。下单会累加到该款号的下单总数，实收会记一条实收明细；两者都会出现在下方「汇总统计」里。批量粘贴是每行一条「类型+款号 数量」。</p>
   </section>
 
   <!-- 概览 -->
@@ -280,6 +289,7 @@
       <h2 style="margin:0">登记明细 <span class="cnt" id="recCount"></span></h2>
       <div class="spacer"></div>
       <button class="btn ghost sm" id="undoBtn">退回上一步</button>
+      <button class="btn ghost sm" id="redoBtn">重做</button>
       <button class="btn danger sm" id="clearRecBtn">清空本次登记</button>
       <span class="fold-arrow">▾</span>
     </div>
@@ -296,6 +306,30 @@
     <div class="empty" id="recEmpty">还没有登记记录</div>
   </section>
 
+  <!-- 库存库管理 -->
+  <section class="card" id="libPanel">
+    <details class="manage">
+      <summary>库存维护 · 批量粘贴下单数量（新增 / 删除款号）</summary>
+      <div class="lib-row">
+        <input type="text" id="libInput" placeholder="类型+款号，如 棉8893 / 9920羽（可直接打字）">
+        <input type="number" id="libExp" min="0" placeholder="下单数量">
+        <button class="btn sm" id="libAddBtn">加入库存</button>
+      </div>
+      <div class="lib-list">
+        <table>
+          <colgroup><col style="width:60%"><col style="width:28%"><col style="width:12%"></colgroup>
+          <thead><tr><th>款号（含类型）</th><th>下单数量</th><th></th></tr></thead>
+          <tbody id="libBody"></tbody>
+        </table>
+      </div>
+      <div class="toolbar" style="margin-top:12px">
+        <button class="btn ghost sm" id="libPasteBtn">粘贴批量款号</button>
+        <button class="btn danger sm" id="libClearBtn">清空全部库存</button>
+      </div>
+      <p class="note">批量粘贴格式：每行一条，“类型+款号 数量”，类型可省略，例如：<br>棉8893 15<br>羽9920 3<br>9918 13</p>
+    </details>
+  </section>
+
   <!-- 款号汇总库：所有用到的款号、默认价、图片（清空库存也不丢） -->
   <section class="card" id="stylePanel">
     <div class="toolbar fold-head">
@@ -307,6 +341,7 @@
       <button class="btn ghost sm" id="stPasteBtn">批量载入</button>
       <button class="btn ghost sm" id="stImgBtn">批量导入图片</button>
       <button class="btn ghost sm" id="stCsvBtn">导出 CSV</button>
+      <button class="btn danger sm" id="stClearAllBtn">清空全部</button>
       <div class="spacer"></div>
       <input type="text" id="stSearch" placeholder="搜索款号 / 类型" style="width:140px">
     </div>
@@ -379,7 +414,7 @@
     <div class="toolbar">
       <button class="btn sm" id="billMakeBtn">生成账单</button>
     </div>
-    <p class="note" id="billNote">账单数量取当前汇总的实收数量；关掉「价格 / 客户报价」开关后，账单只保留款号和数量。勾「本次已付清」则账单只算本次、导出后该客户欠款清零；不勾则把上次未付累加进来。</p>
+    <p class="note" id="billNote">账单数量优先取当前汇总的实收数量；某个款还没收到货（实收 0）时自动改用它的下单数量，所以只有下单、货还没到也能先出账单。关掉「价格 / 客户报价」开关后，账单只保留款号和数量。勾「本次已付清」则账单只算本次、导出后该客户欠款清零；不勾则把上次未付累加进来。</p>
 
     <div id="billPreviewWrap" style="display:none;margin-top:12px">
       <div style="overflow:auto;border:1px solid #e3e6ea;border-radius:10px;background:#fff">
@@ -419,7 +454,9 @@
     </div>
     <div id="bkRemind" style="display:none;margin:6px 0 10px;padding:9px 12px;background:#fff8e6;border:1px solid #e6d7a8;border-radius:10px;font-size:12px;color:#8d7420;line-height:1.6"></div>
     <div class="toolbar">
-      <button class="btn ghost sm" id="bkCopyBtn">复制备份文本</button>
+      <button class="btn ghost sm" id="bkCopyBtn">复制备份文本（全部）</button>
+      <button class="btn ghost sm" id="bkCopyExpBtn">只复制下单短码</button>
+      <button class="btn ghost sm" id="bkCopyRecvBtn">只复制实收短码</button>
       <button class="btn ghost sm" id="bkFileBtn">导出数据文件</button>
       <button class="btn ghost sm" id="bkFileImportBtn">导入数据文件</button>
       <input type="file" id="bkFileInput" accept=".json,application/json" style="display:none">
@@ -436,7 +473,7 @@
       <button class="btn ghost sm" id="bkTextRestoreBtn" style="color:#c8483c">整机恢复（覆盖本机）</button>
       <button class="btn ghost sm" id="bkRestoreLastBtn">恢复上次填写</button>
     </div>
-    <p class="note">点「复制备份文本」把本机数据变成一串短码发给别人；多人分别记录后，在合计人这里把对方短码粘贴进来，点「累加下单数量 / 累加实收数量」即可把多个人的数量累加合并到一起。换手机/平板迁移数据时，把原设备备份短码粘贴进来，点「整机恢复（覆盖本机）」即可连同款号、客户、欠款、账单、授权一起还原，新设备会自动接替旧设备的授权名额，不用再找商家。纯本地工具不支持多人同时在线共编。</p>
+    <p class="note">只想合并下单数或实收数时，用「只复制下单短码 / 只复制实收短码」，码最短、对方也只能累加这一项；整机备份或换机迁移时，点「复制备份文本（全部）」。多人分别记录后，在合计人这里把对方短码粘贴进来，点「累加下单数量 / 累加实收数量」即可把多个人的数量累加合并到一起。换手机/平板迁移数据时，把原设备备份短码粘贴进来，点「整机恢复（覆盖本机）」即可连同款号、客户、欠款、账单、授权一起还原，新设备会自动接替旧设备的授权名额，不用再找商家。纯本地工具不支持多人同时在线共编。</p>
     <div style="margin-top:12px;border-top:1px dashed var(--line);padding-top:10px">
       <div id="licInfo" style="margin:8px 0 10px;padding:10px 12px;background:#f6f8f7;border:1px solid #e3eae6;border-radius:10px;font-size:13px;color:#3c4a44;line-height:1.7;cursor:pointer" title="点击复制解锁码">本机授权：未授权或已到期（试用期内可正常使用）</div>
       <div class="toolbar" style="gap:8px">
@@ -447,29 +484,7 @@
     </div>
   </section>
 
-  <!-- 库存库管理 -->
-  <section class="card" id="libPanel">
-    <details class="manage">
-      <summary>录入下单数（新增 / 删除款号，可继续追加更多款号）</summary>
-      <div class="lib-row">
-        <input type="text" id="libInput" placeholder="类型+款号，如 棉8893 / 9920羽（可直接打字）">
-        <input type="number" id="libExp" min="0" placeholder="下单数量">
-        <button class="btn sm" id="libAddBtn">加入库存</button>
-      </div>
-      <div class="lib-list">
-        <table>
-          <colgroup><col style="width:60%"><col style="width:28%"><col style="width:12%"></colgroup>
-          <thead><tr><th>款号（含类型）</th><th>下单数量</th><th></th></tr></thead>
-          <tbody id="libBody"></tbody>
-        </table>
-      </div>
-      <div class="toolbar" style="margin-top:12px">
-        <button class="btn ghost sm" id="libPasteBtn">粘贴批量款号</button>
-        <button class="btn danger sm" id="libClearBtn">清空全部库存</button>
-      </div>
-      <p class="note">批量粘贴格式：每行一条，“类型+款号 数量”，类型可省略，例如：<br>棉8893 15<br>羽9920 3<br>9918 13</p>
-    </details>
-  </section>
+
 
   <!-- 款号统计库：所有登记过的款号，清空库存也不丢 -->
   <section class="card" id="bookPanel">
@@ -544,7 +559,7 @@
 /* ===== 初始库存（来自原始表格） ===== */
 /* 示例库存已停用：首次打开全部为空，不再自动填充任何款号 */
 
-const APP_VERSION = "1.6.1";   // 每次改版改这里，方便你确认客户手里是不是新版
+const APP_VERSION = "1.7.3";   // 每次改版改这里，方便你确认客户手里是不是新版
 const STORE_KEY = "huohao_tool_v2";
 /* ===== 新增数据（独立 localStorage key，不覆盖原 v2 数据） ===== */
 const STYLES_KEY   = "hsk_styles_v3";    // { [styleKey]: {type,code,price,img} }
@@ -595,8 +610,59 @@ function signBody(body){
 function dayIdxOf(ts){ return Math.floor((ts-CODE_EPOCH)/DAY); }
 function dayTsByIdx(i){ return CODE_EPOCH + i*DAY + (DAY-1); }
 
-function getLicense(){ try{ return JSON.parse(localStorage.getItem(LIC_KEY)||"{}"); }catch(e){ return {}; } }
-function saveLicense(l){ localStorage.setItem(LIC_KEY, JSON.stringify(l)); }
+/* ===== 打散码 HK：每码自带随机序号，其余字节用它派生的密钥流加密，外观毫无规律 ===== */
+function scrKs(sn){
+  const a=mac32(LIC_SECRET+"|K"+sn,0x2f9a1b3d), b=mac32("K"+sn+"|"+LIC_SECRET,0x6d3e7a51);
+  return [(a>>>24)&255,(a>>>16)&255,(a>>>8)&255,a&255,(b>>>24)&255,(b>>>16)&255,(b>>>8)&255,b&255];
+}
+function hkPack(plain, sn){          // 6 字节明文 + 序号 → 8 字节
+  const k=scrKs(sn), out=[(sn>>>8)&255,sn&255];
+  for(let i=0;i<6;i++) out.push(plain[i]^k[i]);
+  return out;
+}
+function hkUnpack(b){                // 8 字节 → {plain, sn}
+  if(!b || b.length<8) return null;
+  const sn=(b[0]<<8)|b[1], k=scrKs(sn), plain=[];
+  for(let i=0;i<6;i++) plain.push(b[2+i]^k[i]);
+  return {plain, sn};
+}
+/* ===== 授权记录签名：手改 localStorage 里的到期日会直接失效 ===== */
+const LIC_V_KEY = "huohao_lic_vs1";   // 签名标记，与记录里的 v 交叉校验（单独删一个都会被判篡改）
+function licSign(o){
+  const s=[o.code||"", o.expireAt||0, o.firstOpen||0, o.days||0, o.team?1:0,
+           o.maxSeen||0, (o.devices||[]).join(",")].join("|");
+  return hx8(mac32(LIC_SECRET+"|LS"+s,0x27d4eb2f))+hx8(mac32("LS"+s+"|"+LIC_SECRET,0x165667b1));
+}
+function licMark(){ return "V"+hx8(mac32(String(Math.random())+String(Date.now())+LIC_SECRET,0x5f3759df)); }
+
+function getLicense(){
+  let l; try{ l=JSON.parse(localStorage.getItem(LIC_KEY)||"{}"); }catch(e){ return {}; }
+  if(!l || typeof l!=="object") return {};
+  const mk = localStorage.getItem(LIC_V_KEY);
+  if(mk){
+    if(l.v!==mk || l.sig!==licSign(l)) l._bad = true;   // 记录被改过（手改到期日会走这里）
+  }else if(l.v || l.sig){
+    l._bad = true;                                       // 标记被删，但记录里还留着签名信息
+  }else if(Object.keys(l).length){
+    /* 升级前的旧记录（本机还没启用签名）：只有"到期日来自有效码"或"还没有到期日（试用中）"才认，
+       避免有人拼一条"很久以后到期"的旧格式记录 */
+    if(!l.expireAt || (l.code && parseCode(l.code))) l._migrate = true; else l._bad = true;
+  }
+  return l;
+}
+function saveLicense(l){
+  try{
+    let mk = localStorage.getItem(LIC_V_KEY);
+    if(!mk){ mk = licMark(); localStorage.setItem(LIC_V_KEY, mk); }
+    delete l._bad; delete l._migrate;
+    l.v = mk; l.sig = licSign(l);
+    localStorage.setItem(LIC_KEY, JSON.stringify(l));
+    if(l.firstOpen && l.firstOpen!==LIC_MIRRORED){    // 试用起点写进 4 处冗余存储
+      LIC_MIRRORED = l.firstOpen;
+      writeTrialAnchor(TRIAL_ANCHOR ? Math.min(TRIAL_ANCHOR, l.firstOpen) : l.firstOpen);
+    }
+  }catch(e){}
+}
 /* ===== 时间校验：联网时以网站服务器时间为准；本机时间往回拨即判定异常 ===== */
 let SRV_OFFSET = 0;    // 服务器时间 - 本机时间（毫秒）
 let SRV_OK = false;
@@ -619,10 +685,108 @@ function getFingerprint(){
   }
   return fp;
 }
+/* ===== 试用起点锚点：同一个时间戳写进 4 处互不相干的存储 =====
+   localStorage / cookie / IndexedDB / Cache Storage 各自独立，
+   只清"缓存"、只清 localStorage、只清 cookie，都拿不到"重置试用"的效果；
+   恢复时取 4 处里最早的时间，所以把某处改成"今天"也没用。 */
+const TRIAL_ANCHOR_KEY = "hs_trial_anchor";
+const TRIAL_DB = "hh_vault", TRIAL_STORE = "kv";
+const TRIAL_CACHE = "huohao-vault-v1";      // sw.js 激活时会跳过这个缓存，不会被版本升级清掉
+let TRIAL_ANCHOR = null;
+let LIC_MIRRORED = null;
+function anchorCookieGet(){
+  try{
+    const m=document.cookie.match(new RegExp("(?:^|;\\s*)"+TRIAL_ANCHOR_KEY+"=([^;]+)"));
+    return m?Number(decodeURIComponent(m[1])):null;
+  }catch(e){ return null; }
+}
+function anchorCookieSet(v){
+  try{
+    const secure = location.protocol==="https:" ? ";Secure" : "";
+    document.cookie = TRIAL_ANCHOR_KEY+"="+v+";path=/;max-age="+(400*86400)+";SameSite=Lax"+secure;
+  }catch(e){}
+}
+function anchorDbOpen(){
+  return new Promise(res=>{
+    try{
+      const r=indexedDB.open(TRIAL_DB,1);
+      r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains(TRIAL_STORE)) r.result.createObjectStore(TRIAL_STORE); };
+      r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);
+    }catch(e){ res(null); }
+  });
+}
+async function anchorIdbGet(){
+  try{
+    const db=await anchorDbOpen(); if(!db) return null;
+    return await new Promise(res=>{
+      const q=db.transaction(TRIAL_STORE).objectStore(TRIAL_STORE).get(TRIAL_ANCHOR_KEY);
+      q.onsuccess=()=>res(Number(q.result)||null); q.onerror=()=>res(null);
+    });
+  }catch(e){ return null; }
+}
+async function anchorIdbSet(v){
+  try{
+    const db=await anchorDbOpen(); if(!db) return;
+    await new Promise(res=>{
+      const tx=db.transaction(TRIAL_STORE,"readwrite");
+      tx.objectStore(TRIAL_STORE).put(v,TRIAL_ANCHOR_KEY);
+      tx.oncomplete=res; tx.onerror=res;
+    });
+  }catch(e){}
+}
+async function anchorCacheGet(){
+  try{
+    const c=await caches.open(TRIAL_CACHE);
+    const r=await c.match("/__"+TRIAL_ANCHOR_KEY);
+    return r?Number(await r.text())||null:null;
+  }catch(e){ return null; }
+}
+async function anchorCacheSet(v){
+  try{
+    const c=await caches.open(TRIAL_CACHE);
+    await c.put("/__"+TRIAL_ANCHOR_KEY, new Response(String(v),{headers:{"content-type":"text/plain"}}));
+  }catch(e){}
+}
+async function writeTrialAnchor(v){
+  const ts=Number(v)||0; if(!ts) return;
+  TRIAL_ANCHOR = TRIAL_ANCHOR ? Math.min(TRIAL_ANCHOR, ts) : ts;
+  try{ localStorage.setItem(TRIAL_ANCHOR_KEY, String(ts)); }catch(e){}
+  anchorCookieSet(ts);
+  await anchorIdbSet(ts);
+  await anchorCacheSet(ts);
+}
+async function collectTrialAnchors(){
+  const list=[];
+  const push=v=>{ const n=Number(v); if(n && isFinite(n) && n>0) list.push(n); };
+  try{ push(localStorage.getItem(TRIAL_ANCHOR_KEY)); }catch(e){}
+  push(anchorCookieGet());
+  push(await anchorIdbGet());
+  push(await anchorCacheGet());
+  return list;
+}
+/* 启动时把 4 处与授权记录里的 firstOpen 对齐：取最早的时间，防止"清一处 = 重新试用" */
+async function reconcileTrialAnchor(){
+  const lic=getLicense();
+  const list=await collectTrialAnchors();
+  if(lic.firstOpen) list.push(lic.firstOpen);
+  if(!list.length) return false;
+  const earliest=Math.min.apply(null,list);
+  TRIAL_ANCHOR=earliest;
+  let changed=false;
+  if(!lic.firstOpen || lic.firstOpen>earliest){
+    lic.firstOpen=earliest;
+    if(!lic.maxSeen || lic.maxSeen<earliest) lic.maxSeen=earliest;
+    saveLicense(lic); changed=true;
+  }
+  await writeTrialAnchor(earliest);
+  return changed;
+}
 function isLocked(){
   const lic = getLicense();
   const now = nowT();
   isLocked.why = "";
+  if(lic._bad){ isLocked.why="tamper"; return true; }   // 授权记录被改过：直接锁，重输真码即恢复
+  if(lic._migrate) saveLicense(lic);                    // 旧版记录一次性补签名
   if(lic.code && CODE_BLACKLIST.indexOf(codeHash(lic.code))>=0){ isLocked.why="revoked"; return true; }  // 码已作废
   if(lic.maxSeen && now < lic.maxSeen - DAY){ isLocked.why="clock"; return true; }   // 本机时间被往回拨
   const seen = Math.max(now, lic.maxSeen||0);   // 见过的最晚时间：冻住时间也停在这一刻
@@ -632,7 +796,9 @@ function isLocked(){
   return seen > (lic.firstOpen + TRIAL_DAYS*DAY);
 }
 function lockGuard(){
-  if(isLocked()){ toast(isLocked.why==="clock" ? "设备时间异常，请把手机时间设为自动校准" : "已到期，请联系商家续费解锁"); return true; }
+  if(isLocked()){ toast(isLocked.why==="clock" ? "设备时间异常，请把手机时间设为自动校准"
+                      : isLocked.why==="tamper" ? "授权记录异常，请重新输入解锁码激活"
+                      : "已到期，请联系商家续费解锁"); return true; }
   return false;
 }
 /* 旧版绝对时间码：KH-<base64(到期时间戳)>-<时间戳位数>（兼容已发出的旧码） */
@@ -659,18 +825,30 @@ const TEAM_DAYS = 365;
 function parseCode(code){
   const raw = (code||"").trim();
   parseCode.revoked = false;
-  /* 新码型 HQ（28 位，忽略大小写/空格/横杠）：到期日写在码里 */
+  /* 新码型（28 位，忽略大小写/空格/横杠，以 H 开头）：到期日写在码里 */
   const flat = normLicCode(raw);
-  if(flat.length===28 && flat.slice(0,2)==="HQ"){
+  if(flat.length===28 && flat[0]==="H"){
     if(CODE_BLACKLIST.indexOf(codeHash(flat))>=0){ parseCode.revoked=true; return null; }
     const body=flat.slice(2,15), sig=flat.slice(15);
     if(signBody(body)!==sig) return null;
     const bb=b32Dec(body);
-    if(!bb || bb.length<8 || bb[0]!==0xA1) return null;
-    const days=(bb[2]<<8)|bb[3], ei=(bb[4]<<8)|bb[5];
-    const ts=dayTsByIdx(ei);
-    if(!isFinite(ts) || ts<=Date.now()) return null;
-    return {kind: bb[1]===1?"team":"abs", days:days, ts:ts, from:"HQ"};
+    if(!bb || bb.length<8) return null;
+    /* HK 打散码：序号在前，其余字节被密钥流异或；第 2 位由序号决定 */
+    const hb=hkUnpack(bb);
+    if(hb && hb.plain[0]===0xA2 && flat[1]===B32[(hb.sn>>>8)&7]){
+      const days=(hb.plain[2]<<8)|hb.plain[3], ei=(hb.plain[4]<<8)|hb.plain[5];
+      const ts=dayTsByIdx(ei);
+      if(!isFinite(ts) || ts<=Date.now()) return null;
+      return {kind: hb.plain[1]===1?"team":"abs", days:days, ts:ts, from:"HK", sn:hb.sn};
+    }
+    /* HQ 旧码型（已发出去的继续认） */
+    if(bb[0]===0xA1){
+      const days=(bb[2]<<8)|bb[3], ei=(bb[4]<<8)|bb[5];
+      const ts=dayTsByIdx(ei);
+      if(!isFinite(ts) || ts<=Date.now()) return null;
+      return {kind: bb[1]===1?"team":"abs", days:days, ts:ts, from:"HQ"};
+    }
+    return null;
   }
   code = raw;   // 旧码区分大小写，保持原样
   if(CODE_BLACKLIST.indexOf(codeHash(code))>=0){ parseCode.revoked=true; return null; }
@@ -720,12 +898,13 @@ function applyLock(){
   const lic = getLicense();
   const revoked = !!(lic.code && CODE_BLACKLIST.indexOf(codeHash(lic.code))>=0);
   const um = $("lockMsg");
-  if(um) um.textContent = revoked ? "此码已停用，请联系商家换新码（数据不会丢）"
-                          : (isLocked.why==="clock" ? "设备时间异常：手机时间比上次使用的时间早了。请打开手机设置，把日期时间改回「自动」，改回后自动恢复。" : "");
-  const writeIds = ["codeInput","recvInput","addBtn","libInput","libExp","libAddBtn",
+  if(um) um.textContent = (isLocked.why==="tamper" ? "授权记录异常（被手动修改过）。请输入你原来的解锁码重新激活，本机数据不会丢；未买过的请先购买。"
+                          : revoked ? "此码已停用，请联系商家换新码（数据不会丢）"
+                          : (isLocked.why==="clock" ? "设备时间异常：手机时间比上次使用的时间早了。请打开手机设置，把日期时间改回「自动」，改回后自动恢复。" : ""));
+  const writeIds = ["codeInput","qtyInput","addBtn","batchEntryBtn","libInput","libExp","libAddBtn",
     "ocrText","ocrParseBtn","clearRecBtn","libClearBtn","libPasteBtn",
-    "bkTextMergeExpBtn","bkTextMergeRecvBtn","undoBtn","topUndoBtn",
-    "bookAddAllBtn","bookClearBtn","stAddBtn","stPasteBtn","stImgBtn","stCsvBtn",
+    "bkTextMergeExpBtn","bkTextMergeRecvBtn","undoBtn","topUndoBtn","redoBtn","topClearBtn",
+    "bookAddAllBtn","bookClearBtn","stAddBtn","stPasteBtn","stImgBtn","stCsvBtn","stClearAllBtn",
     "cuAddBtn","cuImportBtn","cuCsvBtn","cuDelBtn","entryCustomer","billMakeBtn"];
   writeIds.forEach(id=>{ const el=$(id); if(el) el.disabled = locked; });
 }
@@ -885,9 +1064,13 @@ let stPendingImgKey=null;
 let tmCb=null;
 /* 页面内输入弹层：替代 prompt，微信/iOS 内置浏览器里也能正常用 */
 let fmResolve=null, fmFields=[];
+let FM_CHOICE=false;       // true=当前是"点选项"的弹窗，底部确定/取消不显示
 function closeFm(res){
   $("fmMask").classList.remove("open");
-  const r=fmResolve; fmResolve=null; fmFields=[];
+  const r=fmResolve; fmResolve=null; fmFields=[]; FM_CHOICE=false;
+  const ok=$("fmOk"), cc=$("fmCancel");
+  if(ok) ok.style.display="";
+  if(cc) cc.style.display="";
   if(r) r(res);
 }
 function askForm(title, fields){
@@ -906,7 +1089,10 @@ function askForm(title, fields){
 }
 function askChoice(title, options){
   return new Promise(res=>{
-    fmResolve=res; fmFields=[];
+    fmResolve=res; fmFields=[]; FM_CHOICE=true;
+    const ok=$("fmOk"), cc=$("fmCancel");
+    if(ok) ok.style.display="none";     // 选项本身就是按钮，再放"确定"容易误触
+    if(cc) cc.style.display="none";
     $("fmTitle").textContent=title||"";
     $("fmBody").innerHTML=(options||[]).map((o,i)=>
       `<button class="btn ghost" data-ch="${i}" style="display:block;width:100%;margin:8px 0 0;padding:12px">${esc(o.label)}</button>`).join("");
@@ -1069,7 +1255,7 @@ function fillCustomerList(){
 function syncEntryCustomer(){
   const ec=$("entryCustomer"); if(!ec) return;
   fillCustomerList();
-  ec.value=currentCustomer||"";
+  if(document.activeElement!==ec && ec.value.trim()!==(currentCustomer||"")) ec.value=currentCustomer||"";
   ec.style.display=priceOn()?"":"none";
   const bc=$("billCustomer"); if(bc && !bc.value.trim()) bc.value=currentCustomer||"";
 }
@@ -1165,8 +1351,9 @@ function cuDelete(){
   pushUndo(); delete customers[currentCustomer]; currentCustomer=""; save(); renderAll(); toast("已删除客户");
 }
 
-/* ===== 撤销（退回上一步） ===== */
-const undoStack = [];
+/* ===== 撤销 / 重做：多步历史存进 sessionStorage，刷新页面也还在（最多 12 步 / 约 1.6MB） ===== */
+const UNDO_KEY="huohao_undo_stack_v3", REDO_KEY="huohao_redo_stack_v3";
+/* 快照：只存业务数据（含款号库里的图），授权记录不参与撤销 */
 function snapshot(){
   return JSON.stringify({inventory, records, expectedOverride, receivedOverride, priceOverride, startedAt, codebook, styles, customers});
 }
@@ -1181,24 +1368,66 @@ function restoreState(s){
   startedAt=d.startedAt||null;
   save(); renderAll();
 }
+const UNDO_MAX=12, UNDO_BYTES=1600000;
+let undoStack=[], redoStack=[];
+function loadUndoStacks(){
+  try{ undoStack=JSON.parse(sessionStorage.getItem(UNDO_KEY)||"[]")||[]; }catch(e){ undoStack=[]; }
+  try{ redoStack=JSON.parse(sessionStorage.getItem(REDO_KEY)||"[]")||[]; }catch(e){ redoStack=[]; }
+  if(!Array.isArray(undoStack)) undoStack=[];
+  if(!Array.isArray(redoStack)) redoStack=[];
+  trimUndo();
+}
+function saveUndoStacks(){
+  try{ sessionStorage.setItem(UNDO_KEY,JSON.stringify(undoStack)); }catch(e){}
+  try{ sessionStorage.setItem(REDO_KEY,JSON.stringify(redoStack)); }catch(e){}
+}
+function trimUndo(){
+  while(undoStack.length>UNDO_MAX) undoStack.shift();
+  let bytes=0;
+  for(let i=undoStack.length-1;i>=0;i--){
+    bytes += String(undoStack[i]&&undoStack[i].s||"").length;
+    if(bytes>UNDO_BYTES){ undoStack=undoStack.slice(i+1); break; }   // 图片多的快照太占地方，只留最近的
+  }
+}
 function pushUndo(){
-  undoStack.push(snapshot());
-  if(undoStack.length>30) undoStack.shift();
-  updateUndoBtn();
+  undoStack.push({t:Date.now(), s:snapshot()});
+  trimUndo();
+  redoStack=[];              // 又做了新操作，之前的"重做"就作废了
+  saveUndoStacks(); updateUndoBtn();
 }
 function doUndo(){
   if(lockGuard()) return;
   if(!undoStack.length){ toast("没有可退回的步骤"); return; }
-  const s=undoStack.pop();
-  restoreState(s);
-  updateUndoBtn();
-  toast("已退回上一步");
+  const item=undoStack.pop();
+  redoStack.push({t:item.t, s:snapshot()});
+  while(redoStack.length>UNDO_MAX) redoStack.shift();
+  restoreState(item.s);
+  saveUndoStacks(); updateUndoBtn();
+  toast(`已退回上一步（回去 ${hhmm(item.t)} 的状态，还能再退 ${undoStack.length} 步）`);
+}
+function doRedo(){
+  if(lockGuard()) return;
+  if(!redoStack.length){ toast("没有可重做的步骤"); return; }
+  const item=redoStack.pop();
+  undoStack.push({t:item.t, s:snapshot()}); trimUndo();
+  restoreState(item.s);
+  saveUndoStacks(); updateUndoBtn();
+  toast(`已重做一步（还能再重做 ${redoStack.length} 步）`);
+}
+function hhmm(ts){
+  const d=new Date(ts||Date.now());
+  return (d.getHours()<10?"0":"")+d.getHours()+":"+(d.getMinutes()<10?"0":"")+d.getMinutes();
 }
 function updateUndoBtn(){
   ["undoBtn","topUndoBtn"].forEach(id=>{
-    const b=$(id);
-    if(b) b.textContent = undoStack.length?`退回上一步 (${undoStack.length})`:"返回上一步";
-    if(b) b.style.opacity = undoStack.length?1:.5;
+    const b=$(id); if(!b) return;
+    b.textContent = undoStack.length?`退回上一步 (${undoStack.length})`:"返回上一步";
+    b.style.opacity = undoStack.length?1:.5;
+  });
+  ["redoBtn","topRedoBtn"].forEach(id=>{
+    const b=$(id); if(!b) return;
+    b.textContent = redoStack.length?`重做 (${redoStack.length})`:"重做";
+    b.style.opacity = redoStack.length?1:.5;
   });
 }
 
@@ -1310,56 +1539,110 @@ function selectItem(i){
   $("recvInput").focus();
 }
 
+/* 当前要登记的款号：优先取候选里选中的，否则直接用输入框里解析出来的（新老款号都适用） */
+function currentTarget(){
+  if(selected) return {type:selected.type, code:selected.code};
+  const ci=$("codeInput");
+  if(ci){
+    const p=parseInput(ci.value);
+    if(p.code) return {type:p.type, code:p.code};
+  }
+  return null;
+}
 function renderSelInfo(){
   const box = $("selInfo");
-  if(!selected){ box.innerHTML = `<span class="none">请在上方选择一个款号</span>`; return; }
+  const tgt = currentTarget();
+  if(!tgt){ box.innerHTML = `<span class="none">请在上方选择或输入款号</span>`; return; }
+  /* 这里只显示"本次登记"的数量，不显示库存/累计数——累计数在「汇总统计」「款号统计库」里看 */
   let price="";
-  if(priceOn()){ price=rowPrice(selected.type,selected.code); }
-  box.innerHTML = `${typeTag(selected.type)}<span class="code">${esc(selected.code)}</span><span class="exp">下单数量：${selected.expected}</span>${price?`<span class="exp" style="font-weight:600">单价：¥${esc(price)}</span>`:""}`;
+  if(priceOn()){ price=rowPrice(tgt.type,tgt.code); }
+  const qStr = ($("qtyInput")&&$("qtyInput").value||"").trim();
+  const qNum = qStr===""?0:(parseInt(qStr,10)||0);
+  const qBox = qNum>0
+    ? `<span class="exp" style="font-weight:700;color:#116b52">本次${ENTRY_MODE==="order"?"下单":"实收"}：${qNum} 件</span>`
+    : `<span class="none" style="color:#9aa1a9">填数量后这里显示本次登记多少件</span>`;
+  box.innerHTML = `${typeTag(tgt.type)}<span class="code">${esc(tgt.code)}</span>${price?`<span class="exp">单价 ¥${esc(price)}</span>`:""}${qBox}`;
 }
 
-/* ===== 登记 ===== */
+/* ===== 登记：先选「下单 / 实收」，再填数量，一次只记一种 ===== */
+let ENTRY_MODE = "recv";   // order=录下单数量  recv=录实收数量
+function setEntryMode(m){
+  ENTRY_MODE = (m==="order") ? "order" : "recv";
+  const seg=$("entryMode");
+  if(seg) seg.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.m===ENTRY_MODE));
+  const q=$("qtyInput");
+  if(q){ q.value=""; q.placeholder = ENTRY_MODE==="order" ? "本次下单数量（累加到该款下单总数）" : "本次实收数量"; }
+  const btn=$("addBtn"); if(btn) btn.textContent = ENTRY_MODE==="order" ? "登记下单" : "登记实收";
+  const be=$("batchEntryBtn"); if(be) be.textContent = ENTRY_MODE==="order" ? "批量粘贴下单数量" : "批量粘贴实收数量";
+  renderSelInfo();                 // 顶部条跟随模式改文案
+  if($("codeInput")) $("codeInput").focus();
+}
+/* 登记一条（内部用）：mode=order 累加下单量；mode=recv 记实收明细 */
+function applyEntry(type, code, qty, mode){
+  const key=fixedKey(type,code);
+  const exist=inventory.find(it=>it.code===code && it.type===type);
+  let expected = exist ? (Number(exist.expected)||0) : 0;
+  if(mode==="order"){
+    if(exist){ exist.expected = expected + qty; expected = exist.expected; }
+    else { inventory.push({type, code, expected:qty}); expected = qty; }
+    delete expectedOverride[key];      // 手动改过的下单量会盖住这里，先清掉
+  }else{
+    delete receivedOverride[key];      // 新登记后以明细累计为准
+    if(!exist) inventory.push({type, code, expected});
+    records.push({id:uid(), type, code, expected, received:qty,
+                  unitPrice: priceOn()?rowPrice(type,code):"", ts:Date.now()});
+    if(!startedAt) startedAt = records[records.length-1].ts;
+  }
+  upsertBook(type, code, expected);
+  addStyle(type, code, "", "");        // 新出现的款号自动进入汇总库，已有价格/图片保留
+  return expected;
+}
 function addRecord(){
   if(lockGuard()) return;
   const raw = $("codeInput").value.trim();
-  const recv = parseInt($("recvInput").value,10);
+  const qTxt = $("qtyInput").value.trim();
   if(!raw){toast("请先输入款号");return;}
-  if(isNaN(recv) || recv<0){toast("请填写实收数量");return;}
+  const qty = parseInt(qTxt,10);
+  if(qTxt==="" || isNaN(qty) || qty<=0){toast("请填写数量（大于 0）");return;}
 
-  let type, code, expected;
+  let type, code;
   if(selected){
-    ({type, code, expected} = selected);
+    type = selected.type; code = selected.code;
   }else{
     const p = parseInput(raw);
-    code = p.code;
-    type = p.type;
+    code = p.code; type = p.type;
     if(!code){toast("款号里需要包含数字");return;}
-    // 尝试在库存中按 类型+款号 补匹配下单量
-    const hit = inventory.find(it=>it.code===code && (!type || it.type===type));
-    expected = hit ? hit.expected : 0;
-    type = hit ? hit.type : type;
+    const hit0 = inventory.find(it=>it.code===code && (!type || it.type===type));
+    if(hit0) type = hit0.type;
   }
 
   pushUndo();
-  // 新登记后以明细累计为准，清掉该款号之前的手动覆盖
-  delete receivedOverride[fixedKey(type,code)];
-  const unitPrice = priceOn() ? rowPrice(type,code) : "";
-  records.push({id:uid(), type, code, expected, received:recv, unitPrice, ts:Date.now()});
-  upsertBook(type, code, expected);
-  addStyle(type, code, "", ""); // 新出现的款号自动进入汇总库，已有价格/图片保留
-  if(!startedAt) startedAt = records[records.length-1].ts;
-  // 库存中不存在的新款号，自动补进库存库，后续可直接匹配
-  const exists = inventory.some(it=>it.code===code && it.type===type);
-  if(!exists) inventory.push({type, code, expected});
+  applyEntry(type, code, qty, ENTRY_MODE);
   save();
   selected = null;
   $("codeInput").value = "";
-  $("recvInput").value = "";
+  $("qtyInput").value = "";
   renderSelInfo();
   renderAll();
   $("codeInput").focus();
-
-  toast(`已登记 ${type?type+" ":""}${code} × ${recv}`);
+  toast(`已登记${ENTRY_MODE==="order"?"下单":"实收"} ${type?type+" ":""}${code} × ${qty}`);
+}
+/* 批量粘贴：一行一条「类型+款号 数量」，按当前模式一次性登记 */
+function batchEntry(){
+  if(lockGuard()) return;
+  const isOrder = ENTRY_MODE==="order";
+  askText(
+    isOrder ? "批量粘贴下单数量" : "批量粘贴实收数量",
+    "每行一条：类型+款号 数量\n例：\n棉8893 15\n羽9920 3\n9918 13",
+    txt=>{
+      const items = parseOcrLines(txt||"");
+      if(!items.length){ toast("没解析到款号，检查格式：每行「类型+款号 数量」"); return; }
+      pushUndo();
+      items.forEach(p=>applyEntry(p.type, p.code, Number(p.qty)||0, ENTRY_MODE));
+      save(); renderAll();
+      toast(`已批量登记${isOrder?"下单":"实收"} ${items.length} 个款号`);
+    }
+  );
 }
 
 /* ===== 聚合统计 ===== */
@@ -1703,13 +1986,17 @@ function buildBillData(){
   const showPrice = priceOn() && (!$("billShowPrice") || $("billShowPrice").checked);
   const showImg   = priceOn() && ($("billShowImg")?$("billShowImg").checked:true);
   const paidNow   = $("billPaidNow") ? $("billPaidNow").checked : true;
-  const rows = aggregateAll().filter(o=>Number(o.received)>0).map(o=>{
-    const qty=Number(o.received)||0;
+  const rows = aggregateAll().map(o=>{
+    /* 数量优先取实收；这个款还没收到货（实收 0）就取下单数量，
+       这样客户先下单、货还没到也能先出账单 */
+    const recvNow=Number(o.received)||0, expNow=Number(o.expected)||0;
+    const qty = recvNow>0 ? recvNow : expNow;
+    if(qty<=0) return null;
     const k=fixedKey(o.type,o.code);
     const price = showPrice ? billPriceFor(o.type,o.code) : "";
     const amount = (price!=="" && isFinite(Number(price))) ? (Number(price)*qty) : null;
     return {k, type:o.type, code:o.code, qty, price, amount};
-  }).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
+  }).filter(Boolean).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));
   const total = rows.reduce((s,r)=>s+(r.amount!=null?r.amount:0),0);
   const qtyTotal = rows.reduce((s,r)=>s+r.qty,0);
   const unpaidBefore = (showPrice && !paidNow) ? getCustUnpaid(name) : 0;
@@ -1733,20 +2020,47 @@ function fitText(ctx, text, maxW){
   return s+"…";
 }
 async function drawBillTo(canvas, d){
-  const PAD=24, W=760, showP=!!d.showPrice, showI=!!d.showImg;
-  const imgCol=showI?92:0, qtyCol=78, priceCol=showP?92:0, amtCol=showP?104:0;
-  const codeW = W-PAD*2-imgCol-qtyCol-priceCol-amtCol;
+  const showP=!!d.showPrice, showI=!!d.showImg;
+  const imgCol=showI?92:0, priceCol=showP?92:0, amtCol=showP?104:0;
   const rowH = showI?92:46;
+  /* 按内容自动算宽度：只有款号+数量时整张图收紧，款号和数量别隔太远 */
+  const mc=document.createElement("canvas").getContext("2d");
+  mc.font="15px "+BILL_FONT;
+  let maxCode=0, maxQty=0;
+  d.rows.forEach(r=>{
+    maxCode=Math.max(maxCode, mc.measureText((r.type?r.type+" ":"")+r.code).width);
+    maxQty =Math.max(maxQty , mc.measureText(String(r.qty)).width);
+  });
+  mc.font="bold 15px "+BILL_FONT;
+  const headQtyW=mc.measureText("数量").width;
+  mc.font="14px "+BILL_FONT;
+  const wCust=mc.measureText("客户："+(d.customer||"—")).width;
+  const wDate=mc.measureText("日期："+d.date).width;
+  const MAX_W=760;
+  let qtyCol = Math.max(56, Math.min(120, Math.max(maxQty, headQtyW) + 32));
+  let codeW  = Math.max(110, maxCode + 24);
+  const others = imgCol + qtyCol + priceCol + amtCol;
+  if(codeW > MAX_W - 48 - others) codeW = Math.max(110, MAX_W - 48 - others);  // 款号太长就截断
+  let inner = others + codeW;
+  // 一行放不下「客户」+「日期」（还要留 40 间距）时，日期换到第二行
+  const twoLine = inner < (wCust + wDate + 40);
+  if(!twoLine && inner + 40 < (wCust + wDate + 40)){ codeW += (wCust + wDate + 40 - inner - 40); inner = others + codeW; }
+  const headNeed = twoLine ? (Math.max(wCust, wDate) + 40) : (wCust + wDate + 40);
+  if(inner + 40 < headNeed){ codeW += (headNeed - inner - 40); inner = others + codeW; }
+  let W = Math.max(inner + 40, 248);
+  if(W > MAX_W) W = MAX_W;
+  W = Math.round(W);
+  const PAD = Math.max(20, Math.floor((W - inner) / 2));   // 两侧留白对称
   const money = n=>String(Number(Number(n||0).toFixed(2)));
   const qtyTotal = d.qtyTotal!=null ? Number(d.qtyTotal) : d.rows.reduce((s,r)=>s+Number(r.qty||0),0);
   const unpaidBefore = Number(d.unpaidBefore||0);
   const showDebt = showP && !d.paidNow && unpaidBefore>0;
   const lineH = 30, sumLines = 1 + (showDebt?2:0);
   const totalH = sumLines*lineH + 10;
-  const headH=92, theadH=42;
+  const headH = twoLine ? 116 : 92, theadH=42;
   const H = headH+theadH+rowH*d.rows.length+totalH+8;
   const dpr = Math.min(window.devicePixelRatio||2, 3);
-  canvas.width=W*dpr; canvas.height=H*dpr;
+  canvas.width=Math.round(W*dpr); canvas.height=Math.round(H*dpr);
   canvas.style.width=W+"px";
   const ctx=canvas.getContext("2d");
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1758,8 +2072,13 @@ async function drawBillTo(canvas, d){
   ctx.fillText("对账单", PAD, 36);
   ctx.font="14px "+BILL_FONT; ctx.fillStyle="#666";
   ctx.fillText("客户："+(d.customer||"—"), PAD, 68);
-  ctx.textAlign="right";
-  ctx.fillText("日期："+d.date, W-PAD, 68);
+  if(twoLine){
+    ctx.textAlign="left";
+    ctx.fillText("日期："+d.date, PAD, 92);
+  }else{
+    ctx.textAlign="right";
+    ctx.fillText("日期："+d.date, W-PAD, 68);
+  }
   ctx.textAlign="left";
   ctx.strokeStyle="#e6e8ec"; ctx.lineWidth=1;
   ctx.beginPath(); ctx.moveTo(PAD, headH-10); ctx.lineTo(W-PAD, headH-10); ctx.stroke();
@@ -2027,9 +2346,9 @@ function defaultNewFields(){
 function normalizeBackup(d){
   if(!d) throw new Error("bad backup");
   const nf = defaultNewFields();
-  if(Array.isArray(d.i)){
+  if(Array.isArray(d.i) || Array.isArray(d.r)){
     return Object.assign(nf, {
-      inventory: d.i.map(a=>({type:a[0]||"", code:String(a[1]), expected:Number(a[2])||0})),
+      inventory: (d.i||[]).map(a=>({type:a[0]||"", code:String(a[1]), expected:Number(a[2])||0})),
       records: (d.r||[]).map(a=>({id:uid(), type:a[0]||"", code:String(a[1]), expected:Number(a[2])||0, received:Number(a[3])||0, ts:Date.now()})),
       expectedOverride: d.e||{}, receivedOverride: d.q||{}, priceOverride: d.o||{}, startedAt: d.s||null,
       codebook: (d.k||[]).map(a=>({type:a[0]||"", code:String(a[1]), expected:Number(a[2])||0, used:Number(a[3])||0, ts:Date.now()}))
@@ -2060,19 +2379,13 @@ function applyBackup(d, mode){
     lastOrder=d.lastOrder||null;
     billHistory=Array.isArray(d.billHistory)?d.billHistory:[];
     if(d.license&&typeof d.license==="object"){
-      const lic=Object.assign({},d.license);
-      lic.devices=Array.isArray(lic.devices)?lic.devices:[];
-      const fp=getFingerprint();
-      // 换机迁移：本机指纹顶入名额；名额已满时替换掉一个旧设备，避免换手机白占名额
-      if(!lic.devices.includes(fp)){
-        if(lic.devices.length>=MAX_DEVICE) lic.devices.shift();
-        lic.devices.push(fp);
-      }
-      // 试用起始时间取更早的一次，避免用旧备份或改文本把试用期重新拉长
+      /* 授权不从备份里采纳（备份文本能被手改伪造，签名也会对不上）：
+         只同步"更早的试用起始时间"，防止用旧备份把试用期重新拉长。
+         换手机恢复后重新输入解锁码即可——到期日写在码里，输一次就恢复，不会丢。 */
       const my=getLicense();
-      const cands=[lic.firstOpen, my.firstOpen].filter(x=>x&&isFinite(x));
-      lic.firstOpen = cands.length?Math.min.apply(null,cands):Date.now();
-      saveLicense(lic);
+      const cands=[d.license.firstOpen, my.firstOpen].filter(x=>x&&isFinite(x));
+      const fo = cands.length?Math.min.apply(null, cands):my.firstOpen;
+      if(fo && fo!==my.firstOpen && !my._bad){ my.firstOpen=fo; saveLicense(my); }
     }
     seedBook(); save(); renderAll(); applyLock();
     return;
@@ -2208,6 +2521,41 @@ function updateBkBar(str){
   bar.style.display="flex";
   len.textContent=`共 ${str.length} 字符，已压缩成两行显示`;
 }
+/* 只装下单数量 / 只装实收数量：给多人合计用，发出去的文本比全量备份短很多 */
+function packPart(kind){
+  const o = {v:3, m:kind};
+  if(kind==="exp"){
+    o.i = inventory.map(x=>[x.type||"", x.code, Number(x.expected)||0]);
+  }else{
+    /* 实收按款号汇总后一起发，不发每一条明细，所以只有款号那么多行 */
+    const map={};
+    inventory.forEach(x=>{
+      const k=(x.type||"")+"|"+x.code;
+      map[k]={type:x.type||"", code:x.code, expected:Number(x.expected)||0, received:0};
+    });
+    (records||[]).forEach(r=>{
+      const k=(r.type||"")+"|"+r.code;
+      if(!map[k]) map[k]={type:r.type||"", code:r.code, expected:Number(r.expected)||0, received:0};
+      map[k].received += Number(r.received)||0;
+    });
+    o.r = Object.keys(map).map(k=>[map[k].type, map[k].code, map[k].expected, map[k].received]);
+  }
+  const bytes=unescape(encodeURIComponent(JSON.stringify(o)));
+  const codes=lzwEncode(bytes);
+  let out="B3";
+  for(let i=0;i<codes.length;i++){ const c=codes[i]; out+=PACK_AL[(c>>6)&63]+PACK_AL[c&63]; }
+  return out;
+}
+function copyPart(kind){
+  const str=packPart(kind);
+  $("bkText").value=str; $("bkText").rows=2; $("bkText").classList.add("fold");
+  if($("bkFoldBtn")) $("bkFoldBtn").textContent="展开全文";
+  updateBkBar(str);
+  const name = kind==="exp" ? "下单数量" : "实收数量";
+  const done=()=>{ markBackupDone(); toast(`已复制${name}短码（${str.length} 字符），发给对方后选「累加${kind==="exp"?"下单":"实收"}数量」即可`); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(str).then(done).catch(()=>toast("复制失败，请手动复制文本框里的短码"));
+  else toast("已填入文本框，手动复制即可");
+}
 function copyBackupText(){
   const str=packBackupText();
   $("bkText").value=str;
@@ -2337,8 +2685,13 @@ function parseOcrLines(text){
     const code=nums[codeIdx];
     const qtyList=nums.slice(codeIdx+1).filter(n=>n.length<=3);
     const qty=qtyList.length?parseInt(qtyList[qtyList.length-1],10)||0:0;
-    let type=(line.slice(0, line.indexOf(code)) || "").replace(/[^\u4e00-\u9fa5A-Za-z]/g,"").trim();
-    type=type.replace(/(款号|类型|数量|下单|合计|总计|序号|单价|金额|备注|颜色|尺码|件|个)/g,"").trim();
+    /* 类型既可能写在款号前（棉8893），也可能写在款号后（8893棉），两边都要认，否则"款号后面带的字"会丢 */
+    const cpos=line.indexOf(code);
+    const head=line.slice(0, cpos);
+    const tail=line.slice(cpos+code.length);
+    const clean=t=>(t||"").replace(/[^\u4e00-\u9fa5A-Za-z]/g,"")
+      .replace(/(款号|类型|数量|下单|合计|总计|序号|单价|金额|备注|颜色|尺码|件|个|共|共收|共下)/g,"").trim();
+    let type=clean(head) || clean(tail);     // 前面没有就取款号后面的
     if(type.length>2) type=type.slice(-2);
     out.push({type,code,qty});
   });
@@ -2347,12 +2700,51 @@ function parseOcrLines(text){
 
 /* ===== 事件绑定 ===== */
 $("codeInput").addEventListener("input",()=>{selected=null;renderSelInfo();renderSuggest();});
-$("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){$("recvInput").focus();}});
-$("recvInput").addEventListener("keydown",e=>{if(e.key==="Enter")addRecord();});
+$("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){$("qtyInput").focus();}});
+$("qtyInput").addEventListener("keydown",e=>{if(e.key==="Enter")addRecord();});
+$("qtyInput").addEventListener("input",()=>{ renderSelInfo(); });
+$("codeInput").addEventListener("input",()=>{ renderSelInfo(); });
+$("entryMode").querySelectorAll("button").forEach(b=>{ b.onclick=()=>setEntryMode(b.dataset.m); });
+$("batchEntryBtn").onclick=batchEntry;
+/* 清空库存：只清数量，款号/价格/图片都保留，方便按月重新统计 */
+async function clearInventoryQty(){
+  if(lockGuard()) return;
+  const kind = await askChoice("清空哪一部分数量？", [
+    {label:"清空所有下单数量（实收保留）", value:"exp"},
+    {label:"清空所有实收数量（下单保留）", value:"recv"},
+    {label:"下单和实收一起清空", value:"both"},
+    {label:"取消", value:"cancel"}
+  ]);
+  if(!kind || kind==="cancel") return;
+  const yes = await askChoice("确定删除这些数量吗？点错了可以用左上「退回上一步」救回来", [
+    {label:"确定清空", value:"yes"},
+    {label:"我再想想", value:"no"}
+  ]);
+  if(yes!=="yes") return;
+  pushUndo();
+  let nExp=0, nRecv=0;
+  if(kind==="exp"||kind==="both"){
+    inventory.forEach(it=>{ if(Number(it.expected)) nExp++; it.expected=0; });
+    codebook.forEach(b=>{ b.expected=0; });
+    records.forEach(r=>{ r.expected=0; });   // 明细里带的下单快照也要清，否则汇总会把旧数补回来
+    expectedOverride={};
+  }
+  if(kind==="recv"||kind==="both"){
+    nRecv=records.length;
+    records=[]; receivedOverride={}; startedAt=null;
+  }
+  save(); renderAll();
+  const parts=[];
+  if(kind==="exp"||kind==="both") parts.push(`下单数量已清空（${nExp} 个款号）`);
+  if(kind==="recv"||kind==="both") parts.push(`实收明细已清空（${nRecv} 条）`);
+  toast(parts.join("，")+"；款号和图片都保留");
+}
+$("topClearBtn").onclick=clearInventoryQty;
 let __addLock=0;
 $("addBtn").onclick=()=>{ const t=Date.now(); if(t-__addLock<350) return; __addLock=t; addRecord(); };
 $("fmCancel").onclick=()=>closeFm(null);
 $("fmOk").onclick=()=>{
+  if(FM_CHOICE){ closeFm(null); return; }
   const out={}; let bad=null;
   fmFields.forEach((f,i)=>{ const el=$("fmF"+(i)); const v=(el&&el.value!=null)?el.value:""; out[f.key]=v; });
   closeFm(out);
@@ -2361,8 +2753,9 @@ $("fmMask").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefaul
 $("copyBtn").onclick=copyTable;
 $("csvBtn").onclick=exportCsv;
 $("clearRecBtn").onclick=()=>{if(lockGuard()) return;if(confirm("确定清空全部登记明细？库存保留。")){pushUndo();lastOrder=snapshot();records=[];receivedOverride={};startedAt=null;save();renderAll();toast("已清空登记");}};
-$("undoBtn").onclick=doUndo;
+$("undoBtn").onclick=doUndo; $("redoBtn").onclick=doRedo;
 $("topUndoBtn").onclick=doUndo;
+if($("topRedoBtn")) $("topRedoBtn").onclick=doRedo;
 $("libAddBtn").onclick=addLibItem;
 $("libPasteBtn").onclick=pasteLib;
 $("bookSearch").oninput=renderBook;
@@ -2403,6 +2796,33 @@ $("bookClearBtn").onclick=()=>{
 };
 /* 款号汇总库事件 */
 $("stAddBtn").onclick=stAddOne;
+/* 清空款号汇总库：两步确认，防误触 */
+$("stClearAllBtn").onclick=()=>{
+  if(lockGuard()) return;
+  const n=Object.keys(styles).length;
+  if(!n){ toast("款号汇总库已经是空的"); return; }
+  // 客户价里给这些款号设过的差异价也会一起清
+  let priceN=0;
+  Object.keys(customers).forEach(c=>{ const p=(customers[c]&&customers[c].prices)||{}; if(p) priceN+=Object.keys(p).length; });
+  askChoice(`清空款号汇总库（共 ${n} 个款号）`, [
+    {label:"算了，不清空", value:false},
+    {label:`继续：清空这 ${n} 个款号`, value:"next"}
+  ]).then(v=>{
+    if(v!=="next") return;
+    return askChoice(`最后确认：${n} 个款号 + 默认价格 + 款号图片，以及客户价里的 ${priceN} 条差异价（都是这些款号的价格）会一起删除；客户名单保留，不删客户。无法手动撤销（可从备份文件找回）`,[
+      {label:"取消", value:false},
+      {label:"确认清空", value:"yes"}
+    ]);
+  }).then(v=>{
+    if(v!=="yes") return;
+    pushUndo();
+    styles={}; priceOverride={};
+    Object.keys(customers).forEach(c=>{ if(customers[c]) customers[c].prices={}; });
+    stylePage=1; save(); renderAll();
+    toast(`已清空 ${n} 个款号、${priceN} 条客户价`);
+  });
+};
+
 $("stPasteBtn").onclick=stPasteImport;
 $("stCsvBtn").onclick=stExportCsv;
 $("stImgBtn").onclick=()=>{ if(lockGuard()) return; stPendingImgKey=null; $("stImgFile").click(); };
@@ -2437,7 +2857,7 @@ $("cuCustomer").onchange=e=>{
   if(customers[v]){ currentCustomer=v; renderAll(); }
   else{ toast("客户不存在，请先新增"); e.target.value=currentCustomer||""; }
 };
-$("entryCustomer").oninput=e=>{ currentCustomer=e.target.value.trim(); renderAll(); };
+$("entryCustomer").oninput=e=>{ currentCustomer=e.target.value.trim(); renderSelInfo(); renderStat(); renderBillUnpaid(); };
 $("priceToggle").onchange=e=>{ settings.priceEnabled=e.target.checked; saveNew(); applyPriceMode(); };
 function applyPriceMode(){
   const on=priceOn();
@@ -2493,7 +2913,7 @@ function doUnlock(){
   if(!lic.devices.includes(fp)) lic.devices.push(fp);
   // 续费：未到期在原到期日顺延；首次激活从当天起算；业务数据不动
   const cur=(lic.expireAt&&lic.expireAt>now)?lic.expireAt:now;
-  if(res.from==="HQ"){
+  if(res.from==="HQ"||res.from==="HK"){
     // 新码型：到期日写在码里，清缓存、换设备都不会重置
     lic.expireAt = res.ts;
     lic.days = res.days;
@@ -2506,7 +2926,7 @@ function doUnlock(){
     lic.expireAt = (res.kind==="dur") ? cur + res.days*DAY : res.ts;
     lic.days=(res.kind==="dur")?res.days:null; lic.team=false;
   }
-  lic.code = (res.from==="HQ") ? fmtLicCode(raw) : raw;   // 新码统一存成 4 位一组的规范写法
+  lic.code = (res.from==="HQ"||res.from==="HK") ? fmtLicCode(raw) : raw;   // 新码统一存成 4 位一组的规范写法
   lic.maxSeen = Math.max(lic.maxSeen||0, now);
   if(!lic.firstOpen) lic.firstOpen=now;
   saveLicense(lic);
@@ -2518,6 +2938,8 @@ function doUnlock(){
 $("unlockBtn").onclick=doUnlock;
 $("unlockCode").addEventListener("keydown",e=>{if(e.key==="Enter")doUnlock();});
 $("bkCopyBtn").onclick=copyBackupText;
+$("bkCopyExpBtn").onclick=()=>copyPart("exp");
+$("bkCopyRecvBtn").onclick=()=>copyPart("recv");
 $("kwSearch").oninput=()=>renderStat();
 $("bkText").oninput=()=>{
   const v=$("bkText").value.trim();
@@ -2621,7 +3043,15 @@ function renderLicInfo(){
     const ds=dt.getFullYear()+"-"+(dt.getMonth()+1<10?"0":"")+(dt.getMonth()+1)+"-"+(dt.getDate()<10?"0":"")+dt.getDate();
     el.innerHTML="<b>本机授权</b>　"+(lic.team?"团队码（不限设备）":"解锁码")+"：<b style=\"letter-spacing:.3px\">"+(lic.code||"—")+"</b><br>到期 "+ds+"（剩余 "+d+" 天）"+(lic.days?("，有效期 "+lic.days+" 天"):"")+(lic.team?"　已绑定 "+((lic.devices||[]).length)+" 台设备，可继续添加":"")+"　<span style=\"color:#8a9099\">点此复制</span>";
   }else{
-    el.innerHTML="<b>本机授权</b>　未授权或已到期（试用期内可正常使用）";
+    const fo=lic.firstOpen?Number(lic.firstOpen):0;
+    if(fo){
+      const left=Math.max(0,Math.ceil((fo+TRIAL_DAYS*DAY-now)/DAY));
+      const d0=new Date(fo);
+      const ds0=d0.getFullYear()+"-"+(d0.getMonth()+1<10?"0":"")+(d0.getMonth()+1)+"-"+(d0.getDate()<10?"0":"")+d0.getDate();
+      el.innerHTML="<b>本机授权</b>　未授权（试用中）<br>试用起始 "+ds0+"，剩余 <b>"+left+"</b> 天；到期后输入解锁码继续用";
+    }else{
+      el.innerHTML="<b>本机授权</b>　未授权或已到期（试用期内可正常使用）";
+    }
   }
 }
 $("licInfo").onclick=()=>{
@@ -2670,14 +3100,22 @@ document.addEventListener("click",e=>{
   setTimeout(()=>{ if(m.style.display==="flex") close(); },3500);
 })();
 /* ===== 初始化 ===== */
-load();
-renderAll();
-applyPriceMode();
-applyLock();
-checkBackupReminder();
-(function(){ const el=$("appVer"); if(el) el.textContent="v"+APP_VERSION; })();
-/* 联网时先跟网站服务器对一次时间，再重新判定锁（防止手机时间被改） */
-syncServerClock().then(ok=>{ if(ok){ applyLock(); renderLicInfo(); } });
+(async function bootstrap(){
+  /* 先对齐试用起点（4 处冗余存储取最早），再判定是否锁，避免清过缓存被当成"第 1 天" */
+  try{ await reconcileTrialAnchor(); }catch(e){}
+  loadUndoStacks();          // 恢复上次的撤销/重做历史
+  load();
+  renderAll();
+  applyPriceMode();
+  applyLock();
+  renderLicInfo();
+  checkBackupReminder();
+  updateUndoBtn();
+  const el=$("appVer"); if(el) el.textContent="v"+APP_VERSION;
+  /* 联网时先跟网站服务器对一次时间，再重新判定锁（防止手机时间被改） */
+  const ok = await syncServerClock().catch(()=>false);
+  if(ok){ applyLock(); renderLicInfo(); }
+})();
 /* 从后台切回来时重新核一次时间，客户把手机时间调回自动后不用手动刷新 */
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") applyLock(); });
 
