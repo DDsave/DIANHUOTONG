@@ -589,7 +589,7 @@
 /* ===== 初始库存（来自原始表格） ===== */
 /* 示例库存已停用：首次打开全部为空，不再自动填充任何款号 */
 
-const APP_VERSION = "1.7.7";   // 每次改版改这里，方便你确认客户手里是不是新版
+const APP_VERSION = "1.7.8";   // 每次改版改这里，方便你确认客户手里是不是新版
 const STORE_KEY = "huohao_tool_v2";
 /* ===== 新增数据（独立 localStorage key，不覆盖原 v2 数据） ===== */
 const STYLES_KEY   = "hsk_styles_v3";    // { [styleKey]: {type,code,price,img} }
@@ -1749,11 +1749,14 @@ function renderStat(){
       <td style="white-space:nowrap">
         <button class="del" data-key="${esc(key)}" data-act="qty">改数量</button>
         ${on?`<button class="del" data-key="${esc(key)}" data-act="price">改价</button>`:""}
+        <button class="del" data-key="${esc(key)}" data-act="del" style="color:#c0392b">删</button>
       </td>
     </tr>`;
   }).join("");
   body.querySelectorAll("button.del").forEach(b=>b.onclick=()=>{
-    if(b.dataset.act==="price") editPrice(b.dataset.key); else editRow(b.dataset.key);
+    if(b.dataset.act==="price") editPrice(b.dataset.key);
+    else if(b.dataset.act==="del") removeRow(b.dataset.key);
+    else editRow(b.dataset.key);
   });
   // 概览（基于全量，不随筛选变）
   const all = aggregate().length? aggregate():[];
@@ -1837,6 +1840,34 @@ function editPrice(key){
     if(p===""){ delete priceOverride[key]; }
     else priceOverride[key]={price:p, locked:true};
     save(); renderAll(); toast("单价已保存");
+  });
+}
+
+/* 删掉汇总表里的一整行：该款号的下单、实收、改价记录一起清掉（款号汇总库里的资料保留） */
+function removeRow(key){
+  if(lockGuard()) return;
+  let o = aggregateAll().find(x=>fixedKey(x.type,x.code)===key);
+  if(!o && groupBy==="code") o = aggregateAll().find(x=>x.code===key);  // 「仅款号」分组时 key 可能只是款号
+  if(!o){ toast("未找到该款号"); return; }
+  const label = `${o.type?o.type+" ":""}${o.code}`;
+  const many = groupBy==="code";
+  askChoice(`把「${label}」整行删掉？${many?"（同款号下所有类型一起删）":""}`, [
+    {label:"删掉这一行", value:"yes"},
+    {label:"取消", value:"cancel"}
+  ]).then(function(v){
+    if(v!=="yes") return;
+    const hit = (t,c)=> many ? (c===o.code) : (fixedKey(t,c)===key);
+    pushUndo();
+    const nInv = inventory.filter(it=>hit(it.type,it.code)).length;
+    const nRec = records.filter(r=>hit(r.type,r.code)).length;
+    inventory = inventory.filter(it=>!hit(it.type,it.code));
+    records = records.filter(r=>!hit(r.type,r.code));
+    Object.keys(expectedOverride).forEach(k=>{ const sp=k.split("|"); if(hit(sp[0], sp.slice(1).join("|"))) delete expectedOverride[k]; });
+    Object.keys(receivedOverride).forEach(k=>{ const sp=k.split("|"); if(hit(sp[0], sp.slice(1).join("|"))) delete receivedOverride[k]; });
+    Object.keys(priceOverride).forEach(k=>{ const sp=k.split("|"); if(hit(sp[0], sp.slice(1).join("|"))) delete priceOverride[k]; });
+    if(selected && hit(selected.type||"", selected.code||"")) selected=null;
+    save(); renderAll();
+    toast(`已删掉「${label}」，清掉下单记录 ${nInv} 条、实收明细 ${nRec} 条`);
   });
 }
 
@@ -2750,13 +2781,14 @@ async function clearInventoryQty(){
     {label:"取消", value:"cancel"}
   ]);
   if(!kind || kind==="cancel") return;
-  const yes = await askChoice("确定删除这些数量吗？点错了可以用左上「退回上一步」救回来", [
-    {label:"确定清空", value:"yes"},
-    {label:"我再想想", value:"no"}
+  const scope = await askChoice("款号要不要一起清掉？（点错了可以用左上「退回上一步」救回来）", [
+    {label:"只清数量，款号留在表里", value:"qty"},
+    {label:"数量+款号一起清，汇总表清空", value:"all"},
+    {label:"我再想想", value:"cancel"}
   ]);
-  if(yes!=="yes") return;
+  if(!scope || scope==="cancel") return;
   pushUndo();
-  let nExp=0, nRecv=0;
+  let nExp=0, nRecv=0, nCode=0;
   if(kind==="exp"||kind==="both"){
     inventory.forEach(it=>{ if(Number(it.expected)) nExp++; it.expected=0; });
     codebook.forEach(b=>{ b.expected=0; });
@@ -2767,11 +2799,25 @@ async function clearInventoryQty(){
     nRecv=records.length;
     records=[]; receivedOverride={}; startedAt=null;
   }
+  if(scope==="all"){
+    selected=null;
+    $("codeInput").value=""; $("qtyInput").value="";
+    if(kind==="exp"||kind==="both"){ nCode=inventory.length; inventory=[]; }
+  }
   save(); renderAll();
   const parts=[];
   if(kind==="exp"||kind==="both") parts.push(`下单数量已清空（${nExp} 个款号）`);
   if(kind==="recv"||kind==="both") parts.push(`实收明细已清空（${nRecv} 条）`);
-  toast(parts.join("，")+"；款号和图片都保留");
+  if(scope==="all"){
+    if(nCode) parts.push(`款号已移出汇总表（${nCode} 个）`);
+    const left = aggregateAll().length;
+    if(left) parts.push(`还有 ${left} 个款号留在表里（它们的下单或实收还有数，要整表清空请选「下单和实收一起清空」）`);
+    else parts.push("汇总表已清空");
+    parts.push("款号汇总库和图片没动，随时能加回来");
+  }
+  else parts.push("款号和图片都保留");
+  toast(parts.join("，"));
+  renderSelInfo();
 }
 $("topClearBtn").onclick=clearInventoryQty;
 let __addLock=0;
