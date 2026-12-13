@@ -220,9 +220,9 @@
       </div>
     </div>
     <div class="field">
-      <label>款号（可带类型，如 棉8893 / 9920羽）</label>
+      <label>款号（中文、字母、数字整段都算，如 棉8893 / SM8893 / A-9918）</label>
       <div class="search-box">
-        <input type="text" id="codeInput" autocomplete="off" placeholder="输入类型或款号，数字为主">
+        <input type="text" id="codeInput" autocomplete="off" placeholder="输入款号，如 棉8893 / SM8893">
         <div class="suggest" id="suggest"></div>
       </div>
     </div>
@@ -234,7 +234,7 @@
       <button class="btn" id="addBtn">登记实收</button>
     </div>
     <button class="btn ghost sm" id="batchEntryBtn" style="width:100%;margin-top:8px">批量粘贴实收数量</button>
-    <p class="note">先在款号上方选「下单」还是「实收」，再填数量登记，两边不会填反。下单会累加到该款号的下单总数，实收会记一条实收明细；两者都会出现在下方「汇总统计」里。批量粘贴是每行一条「类型+款号 数量」。</p>
+    <p class="note">先在款号上方选「下单」还是「实收」，再填数量登记，两边不会填反。下单会累加到该款号的下单总数，实收会记一条实收明细；两者都会出现在下方「汇总统计」里。批量粘贴是每行一条「款号 空格 数量」。</p>
   </section>
 
   <!-- 概览 -->
@@ -251,7 +251,7 @@
   <!-- 统计表 -->
   <section class="card" id="statPanel">
     <div class="toolbar fold-head">
-      <div class="seg" id="groupSeg">
+      <div class="seg" id="groupSeg" style="display:none">
         <button data-g="type" class="on">类型+款号</button>
         <button data-g="code">仅款号</button>
       </div>
@@ -263,7 +263,7 @@
         <option value="lack">缺货</option>
         <option value="over">多收</option>
       </select>
-      <input type="text" id="kwSearch" placeholder="搜款号 / 类型" style="width:120px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none">
+      <input type="text" id="kwSearch" placeholder="搜款号" style="width:120px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;outline:none">
       <div class="spacer"></div>
       <button class="btn ghost sm" id="copyBtn">复制表格</button>
       <button class="btn ghost sm" id="csvBtn">导出 CSV</button>
@@ -272,10 +272,10 @@
     <div class="table-scroll">
       <table>
         <colgroup>
-          <col style="width:12%"><col style="width:17%"><col class="price-col" style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:9%"><col style="width:17%"><col style="width:10%">
+          <col style="width:20%"><col class="price-col" style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:10%"><col style="width:7%"><col style="width:15%"><col style="width:14%">
         </colgroup>
         <thead>
-          <tr><th>类型</th><th>款号</th><th class="price-col">单价</th><th>下单数量</th><th>实收累计</th><th>差额</th><th>次数</th><th>状态</th><th>操作</th></tr>
+          <tr><th>款号</th><th class="price-col">单价</th><th>下单数量</th><th>实收累计</th><th>差额</th><th>次数</th><th>状态</th><th>操作</th></tr>
         </thead>
         <tbody id="statBody"></tbody>
       </table>
@@ -298,8 +298,8 @@
     </div>
     <div class="table-scroll">
       <table>
-        <colgroup><col style="width:7%"><col style="width:14%"><col style="width:17%"><col style="width:11%"><col style="width:13%"><col style="width:15%"><col style="width:23%"></colgroup>
-        <thead><tr><th>#</th><th>类型</th><th>款号</th><th>下单</th><th>本次实收</th><th>登记时间</th><th>操作</th></tr></thead>
+        <colgroup><col style="width:6%"><col style="width:24%"><col style="width:12%"><col style="width:14%"><col style="width:20%"><col style="width:24%"></colgroup>
+        <thead><tr><th>#</th><th>款号</th><th>下单</th><th>本次实收</th><th>登记时间</th><th>操作</th></tr></thead>
         <tbody id="recBody"></tbody>
       </table>
     </div>
@@ -311,7 +311,7 @@
     <details class="manage">
       <summary>库存维护 · 批量粘贴下单数量（新增 / 删除款号）</summary>
       <div class="lib-row">
-        <input type="text" id="libInput" placeholder="类型+款号，如 棉8893 / 9920羽（可直接打字）">
+        <input type="text" id="libInput" placeholder="款号，如 棉8893 / SM8893（可直接打字）">
         <input type="number" id="libExp" min="0" placeholder="下单数量">
         <button class="btn sm" id="libAddBtn">加入库存</button>
       </div>
@@ -326,7 +326,7 @@
         <button class="btn ghost sm" id="libPasteBtn">粘贴批量款号</button>
         <button class="btn danger sm" id="libClearBtn">清空全部库存</button>
       </div>
-      <p class="note">批量粘贴格式：每行一条，“类型+款号 数量”，类型可省略，例如：<br>棉8893 15<br>羽9920 3<br>9918 13</p>
+      <p class="note">批量粘贴格式：每行一条，“款号 空格 数量”，款号里中文、字母、横杠都行，一个都不会少，例如：<br>棉8893 15<br>SM8893 3<br>A-9918 13</p>
     </details>
   </section>
 
@@ -343,13 +343,13 @@
       <button class="btn ghost sm" id="stCsvBtn">导出 CSV</button>
       <button class="btn danger sm" id="stClearAllBtn">清空全部</button>
       <div class="spacer"></div>
-      <input type="text" id="stSearch" placeholder="搜索款号 / 类型" style="width:140px">
+      <input type="text" id="stSearch" placeholder="搜索款号" style="width:140px">
     </div>
     <input type="file" id="stImgFile" accept="image/*" multiple style="display:none">
     <div class="table-scroll">
       <table>
         <colgroup><col style="width:20%"><col style="width:34%"><col style="width:24%"><col style="width:22%"></colgroup>
-        <thead><tr><th>图片</th><th>款号（类型+款号）</th><th>默认价格</th><th>操作</th></tr></thead>
+        <thead><tr><th>图片</th><th>款号</th><th>默认价格</th><th>操作</th></tr></thead>
         <tbody id="stBody"></tbody>
       </table>
     </div>
@@ -491,13 +491,13 @@
     <details class="manage" id="bookDetails">
       <summary>款号统计库（所有登记过的款号都在这里，清空库存也不会丢）</summary>
       <div class="book-row">
-        <input type="text" id="bookSearch" placeholder="搜索款号或类型，如 8893 / 棉89">
+        <input type="text" id="bookSearch" placeholder="搜索款号，如 8893 / 棉89">
         <button class="btn ghost sm" id="bookAddAllBtn" style="white-space:nowrap">全部加入工作库存</button>
       </div>
       <div class="lib-list" style="max-height:300px">
         <table>
-          <colgroup><col style="width:16%"><col style="width:28%"><col style="width:24%"><col style="width:20%"><col style="width:12%"></colgroup>
-          <thead><tr><th>类型</th><th>款号</th><th>下单数量</th><th>登记次数</th><th>操作</th></tr></thead>
+          <colgroup><col style="width:40%"><col style="width:26%"><col style="width:20%"><col style="width:14%"></colgroup>
+          <thead><tr><th>款号</th><th>下单数量</th><th>登记次数</th><th>操作</th></tr></thead>
           <tbody id="bookBody"></tbody>
         </table>
       </div>
@@ -589,7 +589,7 @@
 /* ===== 初始库存（来自原始表格） ===== */
 /* 示例库存已停用：首次打开全部为空，不再自动填充任何款号 */
 
-const APP_VERSION = "1.7.8";   // 每次改版改这里，方便你确认客户手里是不是新版
+const APP_VERSION = "1.8.0";   // 每次改版改这里，方便你确认客户手里是不是新版
 const STORE_KEY = "huohao_tool_v2";
 /* ===== 新增数据（独立 localStorage key，不覆盖原 v2 数据） ===== */
 const STYLES_KEY   = "hsk_styles_v3";    // { [styleKey]: {type,code,price,img} }
@@ -949,7 +949,7 @@ let expectedOverride = {}; // 手动覆盖的下单数量 key->n
 let receivedOverride = {}; // 手动覆盖的实收累计 key->n
 let priceOverride = {};    // 手动锁定单价 key -> {price, locked:true}
 let selected = null; // 当前选中库存项
-let groupBy = "type";
+let groupBy = "code";   // 类型已并入款号，只按款号分组
 let statusFilter = "all";
 let startedAt = null; // 本轮登记开始时间（首次登记时记录）
 
@@ -1017,6 +1017,7 @@ function load(){
       priceOverride = d.priceOverride || {};
       startedAt = d.startedAt || null;
       codebook = Array.isArray(d.codebook) ? d.codebook : [];
+      mergeLegacyTypesOnce(d);     // v1.8.0：老数据里的「类型」并进款号，避免出现两条一样的款号
       seedBook();
       return;
     }
@@ -1029,6 +1030,60 @@ function load(){
   startedAt = null;
   codebook = [];
   seedBook();
+}
+
+/* 老数据迁移：以前「类型 / 款号」是两列（棉 / 8893），v1.8.0 起合并成一列（棉8893）
+   统一走一处处理：读入老数据、恢复老备份都调它，保证不会出现「棉 8893」和「棉8893」两条 */
+function mergeTypesInData(d){
+  const join=(t,c)=> (t?String(t)+String(c):String(c));
+  let touched=false;
+  const fixArr=a=>{
+    if(!Array.isArray(a)) return [];
+    return a.map(it=>{
+      if(it && it.type){ touched=true; return Object.assign({}, it, {code:join(it.type,it.code), type:""}); }
+      return it;
+    });
+  };
+  const fixMap=m=>{
+    if(!m || typeof m!=="object") return {};
+    const out={};
+    Object.keys(m).forEach(k=>{
+      const v=m[k];
+      const i=k.indexOf("|");
+      const t=i>=0?k.slice(0,i):"";
+      const c=i>=0?k.slice(i+1):k;
+      const nk="|"+join(t,c);
+      if(t) touched=true;
+      if(v && typeof v==="object" && "type" in v && v.type){
+        touched=true;
+        out[nk]=Object.assign({}, v, {code:join(v.type,v.code), type:""});
+      }else{
+        out[nk]=(out[nk]!==undefined && typeof v==="number") ? (Number(out[nk])+Number(v)) : v;
+      }
+    });
+    return out;
+  };
+  d=d||{};
+  d.inventory=fixArr(d.inventory); d.records=fixArr(d.records); d.codebook=fixArr(d.codebook);
+  d.styles=fixMap(d.styles);
+  d.expectedOverride=fixMap(d.expectedOverride);
+  d.receivedOverride=fixMap(d.receivedOverride);
+  d.priceOverride=fixMap(d.priceOverride);
+  if(d.customers && typeof d.customers==="object"){
+    Object.keys(d.customers).forEach(n=>{
+      const cs=d.customers[n]||{};
+      cs.prices=fixMap(cs.prices||{});
+      d.customers[n]=cs;
+    });
+  }
+  return {data:d, touched:touched};
+}
+function mergeLegacyTypesOnce(){
+  const r=mergeTypesInData({inventory,records,codebook,styles,customers,expectedOverride,receivedOverride,priceOverride});
+  inventory=r.data.inventory; records=r.data.records; codebook=r.data.codebook; styles=r.data.styles;
+  expectedOverride=r.data.expectedOverride; receivedOverride=r.data.receivedOverride; priceOverride=r.data.priceOverride;
+  customers=r.data.customers;
+  if(r.touched){ try{ save(); }catch(e){} }
 }
 
 /* ===== 款号统计库 ===== */
@@ -1476,14 +1531,39 @@ function typeTag(t){
   const cls = {"棉":"t-mian","羽":"t-yu","短":"t-duan","长":"t-chang"}[t] || "";
   return `<span class="tag ${cls}">${t?esc(t):"—"}</span>`;
 }
+/* 款号统一拆分：只有开头的中文（棉/羽/短/长…最多 2 字）才算「类型」，其余（数字、字母、连字符）整串都是款号
+   以前会把字母抽出来当类型、还截断成 2 个字，导致「SM8893」变成「BC 8893」，字母被吞 —— 现在一律不吞字 */
+function splitTypeCode(raw){
+  let t=String(raw||"").replace(/[０-９Ａ-Ｚａ-ｚ]/g, ch=>String.fromCharCode(ch.charCodeAt(0)-65248)).trim();
+  // 不再拆分类型：整段（中文、字母、数字、连字符）都是款号，一个字都不省
+  return {type:"", code:t};
+}
 function parseInput(text){
-  // 全角数字、字母先转半角，去掉款号里的连字符/空格，避免 ８８９３、棉-8893 解析错
-  let t=String(text||"").replace(/[０-９Ａ-Ｚａ-ｚ]/g, ch=>String.fromCharCode(ch.charCodeAt(0)-65248));
-  const m = t.match(/[0-9]+/);
-  const code = m ? m[0] : "";
-  // 类型保留中文和字母，原文大小写、字符不删减；只去掉数字、空格与分隔符
-  let type = t.replace(/[0-9]/g,"").replace(/[^\u4e00-\u9fa5A-Za-z]/g,"").trim();
-  return {code, type};
+  // 全角转半角后整串当款号，不再只取第一段数字
+  return splitTypeCode(text);
+}
+/* 批量粘贴专用：每行「空格/制表符前的全部内容 = 款号」+ 行尾数量，空格前输入什么都不会丢 */
+function parseBatchLines(text){
+  const out=[];
+  String(text||"").split(/\r?\n/).forEach(line=>{
+    let s=line.trim();
+    if(!s) return;
+    if(/^(款号|类型|数量|下单|实收|合计|总计|日期|序号|单价|金额|备注|颜色|尺码|件|个)$/.test(s)) return;
+    let raw="", qty=0;
+    let m = s.match(/^(.*?)[\s\t,，;；xX×*]+\s*(\d{1,4})\s*(?:件|个|条|双|套)?\s*$/);
+    if(m){ raw=m[1].trim(); qty=parseInt(m[2],10); }
+    else {
+      const m2 = s.match(/^(.*?)(\d{1,4})$/);
+      if(!m2) return;
+      raw=m2[1].trim(); qty=parseInt(m2[2],10);
+    }
+    if(!raw || !qty || qty<=0) return;
+    if(/^(合计|总计|共计|小计|以上|共计)/.test(raw)) return;   // 合计行不算款号
+    const pair = splitTypeCode(raw);
+    if(!pair.code) return;
+    out.push({type:pair.type, code:pair.code, qty});
+  });
+  return out;
 }
 /* CSV 单元格转义：含逗号、引号、换行时加引号，避免串列 */
 function csvCell(v){
@@ -1667,10 +1747,10 @@ function batchEntry(){
   const isOrder = ENTRY_MODE==="order";
   askText(
     isOrder ? "批量粘贴下单数量" : "批量粘贴实收数量",
-    "每行一条：类型+款号 数量\n例：\n棉8893 15\n羽9920 3\n9918 13",
+    "每行一条：款号 空格 数量\n空格前面的字全部当款号，字母、连字符都会保留\n例：\n棉8893 15\nYM9920 3\nA-9918 13",
     txt=>{
-      const items = parseOcrLines(txt||"");
-      if(!items.length){ toast("没解析到款号，检查格式：每行「类型+款号 数量」"); return; }
+      const items = parseBatchLines(txt||"");
+      if(!items.length){ toast("没解析到款号，检查格式：每行「款号 空格 数量」"); return; }
       pushUndo();
       items.forEach(p=>applyEntry(p.type, p.code, Number(p.qty)||0, ENTRY_MODE));
       save(); renderAll();
@@ -1738,7 +1818,6 @@ function renderStat(){
     const price=on?rowPrice(o.type,o.code):"";
     return `
     <tr>
-      <td>${typeTag(o.type)}</td>
       <td class="code">${esc(o.code)}</td>
       <td class="price-col">${price?esc(price):"—"}</td>
       <td>${o.expected}</td>
@@ -1886,7 +1965,6 @@ function renderRecs(){
   body.innerHTML = records.map((r,i)=>`
     <tr>
       <td>${i+1}</td>
-      <td>${typeTag(r.type)}</td>
       <td class="code">${esc(r.code)}</td>
       <td>${r.expected||0}</td>
       <td>${r.received}</td>
@@ -1977,19 +2055,10 @@ function renderBook(){
   if(!body) return;
   const kw=($("bookSearch")?$("bookSearch").value:"").trim();
   let list=codebook.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
-  if(kw){
-    const nums=kw.replace(/[^0-9]/g,"");
-    const tps=kw.replace(/[0-9\s]/g,"");
-    list=list.filter(b=>{
-      const mc = nums ? (b.code||"").includes(nums) : true;
-      const mt = tps ? (b.type||"").includes(tps) : true;
-      return mc && mt;
-    });
-  }
+  if(kw) list=list.filter(b=>(b.code||"").includes(kw) || (b.type||"").includes(kw));
   const total=codebook.length;
   body.innerHTML=list.slice(0,300).map(b=>`
     <tr>
-      <td>${typeTag(b.type)}</td>
       <td class="code">${esc(b.code)}</td>
       <td style="text-align:right;padding-right:18px">${Number(b.expected)||0}</td>
       <td style="text-align:center">${Number(b.used)||0}</td>
@@ -2362,11 +2431,11 @@ function renderAll(){renderStat();renderRecs();renderLib();renderBook();renderSt
 
 /* ===== 导出 / 复制 ===== */
 function rowsToTsv(rows){
-  const head = ["类型","款号","下单数量","实收累计","登记次数","状态","差异"];
+  const head = ["款号","下单数量","实收累计","登记次数","状态","差异"];
   const lines = [head.join("\t")];
   rows.forEach(o=>{
     const st = o.status==="wait"?"待清点":o.status==="ok"?"齐套":o.status==="lack"?"缺货":"多收";
-    lines.push([o.type||"—",o.code,o.expected,o.received,o.count,st,o.diff].join("\t"));
+    lines.push([o.code,o.expected,o.received,o.count,st,o.diff].join("\t"));
   });
   return lines.join("\n");
 }
@@ -2381,11 +2450,11 @@ function copyTable(){
 function exportCsv(){
   const rows = aggregate();
   if(!rows.length){toast("暂无可导出数据");return;}
-  const head = ["类型","款号","下单数量","实收累计","登记次数","状态","差异"];
+  const head = ["款号","下单数量","实收累计","登记次数","状态","差异"];
   const lines = [head.join(",")];
   rows.forEach(o=>{
     const st = o.status==="wait"?"待清点":o.status==="ok"?"齐套":o.status==="none"?"未填下单":o.status==="lack"?"缺货":"多收";
-    lines.push([o.type||"—",o.code,o.expected,o.received,o.count,st,o.diff].map(csvCell).join(","));
+    lines.push([o.code,o.expected,o.received,o.count,st,o.diff].map(csvCell).join(","));
   });
   const blob = new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a");
@@ -2431,6 +2500,7 @@ function normalizeBackup(d){
 }
 function applyBackup(d, mode){
   d = normalizeBackup(d);
+  d = mergeTypesInData(d).data;     // 老备份里的「类型」也并进款号
   mode = mode || "mergeExp";
   if(mode==="restore"){
     // 整机覆盖恢复：业务数据整体替换为备份值，不与本机旧数据混用；授权一并迁移
@@ -2452,6 +2522,7 @@ function applyBackup(d, mode){
       const fo = cands.length?Math.min.apply(null, cands):my.firstOpen;
       if(fo && fo!==my.firstOpen && !my._bad){ my.firstOpen=fo; saveLicense(my); }
     }
+    mergeLegacyTypesOnce();      // 老备份里的「类型」也并进款号
     seedBook(); save(); renderAll(); applyLock();
     return;
   }
@@ -2475,6 +2546,7 @@ function applyBackup(d, mode){
       receivedOverride[k]=(Number(receivedOverride[k])||0)+(Number(v)||0);
     });
   }
+  mergeLegacyTypesOnce();        // 老备份里的「类型」也并进款号（合并模式同样处理）
   (d.codebook||[]).forEach(b=>{
     const k=bookKey(b.type,b.code);
     const hit=codebook.find(x=>bookKey(x.type,x.code)===k);
@@ -2686,7 +2758,7 @@ function addLibItem(){
   if(lockGuard()) return;
   const raw=$("libInput").value.trim();
   const expected=parseInt($("libExp").value,10)||0;
-  if(!raw){toast("请填写类型+款号，如 棉8893");return;}
+  if(!raw){toast("请填写款号，如 棉8893");return;}
   const p=parseInput(raw);
   if(!p.code){toast("款号里需要包含数字");return;}
   const hit=inventory.find(it=>it.code===p.code && it.type===p.type);
@@ -2714,7 +2786,7 @@ function addLibItem(){
 }
 function pasteLib(){
   if(lockGuard()) return;
-  askText("粘贴批量款号（每行：类型+款号 数量）","例如：\n棉8893 15\n羽9920 3\n9918 13", text=>{
+  askText("粘贴批量款号（每行：款号 空格 数量）","例如：\n棉8893 15\n羽9920 3\nSM8893 8", text=>{
     if(!text || !text.trim()) return;
     pushUndo();
     let n=0;
@@ -2757,8 +2829,10 @@ function parseOcrLines(text){
     const clean=t=>(t||"").replace(/[^\u4e00-\u9fa5A-Za-z]/g,"")
       .replace(/(款号|类型|数量|下单|合计|总计|序号|单价|金额|备注|颜色|尺码|件|个|共|共收|共下)/g,"").trim();
     let type=clean(head) || clean(tail);     // 前面没有就取款号后面的
-    if(type.length>2) type=type.slice(-2);
-    out.push({type,code,qty});
+    let codeOut=code;
+    if(/[A-Za-z]/.test(type)){ codeOut = type + code; type = ""; }  // 字母前缀并回款号，不拆不吞
+    else if(type.length>2) type=type.slice(-2);
+    out.push({type,code:codeOut,qty});
   });
   return out;
 }
@@ -2860,9 +2934,9 @@ $("bookAddAllBtn").onclick=()=>{
   save(); renderAll(); toast(`已加入 ${n} 个款号到工作库存`);
 };
 $("bookCopyBtn").onclick=()=>{
-  const lines=["类型\t款号\t下单数量\t登记次数"];
+  const lines=["款号\t下单数量\t登记次数"];
   codebook.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).forEach(b=>{
-    lines.push([b.type||"—", b.code, Number(b.expected)||0, Number(b.used)||0].join("\t"));
+    lines.push([b.code, Number(b.expected)||0, Number(b.used)||0].join("\t"));
   });
   const txt=lines.join("\n");
   navigator.clipboard.writeText(txt).then(()=>toast("统计库已复制，可粘贴到 Excel")).catch(()=>{
